@@ -133,8 +133,8 @@ suite runs with a small Seismo plugin that records every call made through FastA
 HTTPX's `ASGITransport`. Upgrades are named from the installed packages ("FastAPI 0.110.3 → 0.115.6").
 
 Tested on our own demo app only (`demo/fastapi-notes`, on Actions); not yet on outside projects. Not observed: tests
-that call a running server over the network. Not built yet: Flask and Django, and Python forms of the lock-in
-assertions and `seismo tests`.
+that call a running server over the network. The "Lock it in" boxes give pytest asserts (v0.3.2). Not built yet: Flask
+and Django, and Python forms of `seismo tests --snapshot` and `--uncovered`.
 
 ## Limits
 

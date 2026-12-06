@@ -149,8 +149,16 @@ final class ExplainCommand {
         if (lock != null) {
             sb.append("  2. Lock the base behavior in: add to the test, after mockMvc.perform(...):\n       ")
                     .append(lock.code().replace("\n", "\n       ")).append('\n');
-        } else if (LockIn.python(root)) {
-            sb.append("  2. Lock it in: add an assertion on this field to the pytest test that made the call.\n");
+        } else if (LockIn.python(root)) { // F10: the pytest form
+            PyLockIn.Assertion py = "inconclusive".equals(label) ? null : PyLockIn.of(f);
+            if (py != null) {
+                sb.append("  2. Lock the base behavior in: add to the pytest test, after the call (response is what ")
+                        .append("the test client returned):\n       ")
+                        .append(py.needsRe() ? "import re\n       " : "").append(py.code()).append('\n');
+            } else {
+                sb.append("  2. Lock it in: no assertion can be generated for this kind; `seismo tests` covers the "
+                        + "body, status and header kinds.\n");
+            }
         } else {
             sb.append("  2. Lock it in: no assertion can be generated for this kind; `seismo tests` covers the "
                     + "body, status and header kinds.\n");

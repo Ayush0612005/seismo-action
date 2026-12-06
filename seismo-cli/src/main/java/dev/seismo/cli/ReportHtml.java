@@ -937,10 +937,20 @@ final class ReportHtml {
     /** F2: the assertion that pins the baseline (add it to the test) and the rule that accepts the change. */
     private static void lockIn(StringBuilder h, Map<String, Object> f, boolean folded) {
         LockIn.Assertion a = PYTHON.get() ? null : LockIn.of(f);
-        if (a == null && f.get("id") == null) {
+        PyLockIn.Assertion py = PYTHON.get() ? PyLockIn.of(f) : null;
+        if (a == null && py == null && f.get("id") == null) {
             return;
         }
         h.append("<details class=\"fold lockin\"><summary>Lock it in or accept it</summary>\n");
+        if (py != null) { // F10
+            h.append("<p>Keep the baseline: add this to ").append(folded ? "each pytest test above" : "the pytest test above")
+                    .append(", after the call, where <code>response</code> is what the test client returned. It passes ")
+                    .append("on the base and fails on the head.</p>\n<pre><code>");
+            if (py.needsRe()) {
+                h.append("import re\n\n");
+            }
+            h.append(esc(py.code())).append("</code></pre>\n");
+        }
         if (a != null) {
             h.append("<p>Keep the baseline: add this to ").append(folded ? "each test above" : "the test above")
                     .append(", after <code>mockMvc.perform(...)</code>. It passes on the base and fails on the head.")

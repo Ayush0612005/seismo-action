@@ -133,9 +133,9 @@ final class CommentCommand {
             foot.append("in the output folder, next to this file");
         }
         foot.append(". Labels are rule-based; nothing is accepted automatically.");
-        if (python) { // F10: no generated assertions for Python yet
-            foot.append(" To keep a baseline behavior, assert it in the pytest test that made the call; to accept the ")
-                    .append("change, the report gives the config rule.\n");
+        if (python) { // F10: the report's lock-in boxes hold pytest asserts
+            foot.append(" To keep a baseline behavior, the report's \"Lock it in\" boxes give the pytest assert, ")
+                    .append("and the config rule that accepts the change instead.\n");
         } else {
             foot.append(" To keep a baseline behavior, the report's \"Lock it in\" boxes give the test assertion, ")
                     .append("and the config rule that accepts the change instead.\n");

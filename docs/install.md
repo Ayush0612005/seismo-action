@@ -205,8 +205,8 @@ Seismo has no server and sends no telemetry.
 
 - Maven or Gradle (Gradle tested on one single-module Kotlin app; no Android); Spring MVC only; GitHub-hosted
   Ubuntu runners only (others not tested).
-- Python: FastAPI with pytest, tested on one demo app of our own. Flask, Django, the lock-in snippets and
-  `seismo tests` are not available for Python.
+- Python: FastAPI with pytest, tested on one demo app of our own. Lock-in snippets are pytest asserts.
+  Flask, Django, `seismo tests --snapshot` and `--uncovered` are not available for Python.
 - `standaloneSetup` MockMvc is uncovered. Outbound HTTP calls, database queries and messaging are not observed.
   Request bodies are captured but not compared.
 - Tests that exist only on the head have nothing to compare against, so they produce no findings.

@@ -251,7 +251,7 @@ final class AuditReportCommand {
                     .append('\n'); // the note is the line above
         } else {
             sb.append("- **Ways out:**\n  1. Fix it: ").append(r.fix()).append('\n');
-            boolean lock = !LockIn.python(root) && LockIn.of(f) != null; // F10: no Java snippet for Python
+            boolean lock = LockIn.python(root) ? PyLockIn.of(f) != null : LockIn.of(f) != null; // F10
             if (lock) {
                 sb.append("  2. Keep the base behavior: add the test assertion `seismo tests` writes for it.\n");
             }
@@ -309,7 +309,7 @@ final class AuditReportCommand {
                 steps.add("Look at the findings that could not be judged; most come from flaky tests or values that "
                         + "change on every run, which `.seismo.yml` can ignore.");
             }
-            if (!groups.isEmpty() && !LockIn.python(root)) {
+            if (!groups.isEmpty()) {
                 steps.add("Lock in the behavior you want to keep: `seismo tests --out <dir>` writes the assertions, "
                         + "so the next upgrade is checked by the project's own tests.");
             }

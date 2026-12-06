@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * {@code seismo tests --out <dir> [--id f-1,f-2]}: writes {@code <dir>/lock-in.md}, the MockMvc assertions that pin
+ * {@code seismo tests --out <dir> [--id f-1,f-2]}: writes {@code <dir>/lock-in.md}, the MockMvc (or, F10, pytest) assertions that pin
  * the baseline behavior of each finding (or the given ones), grouped by the test that made the call (F2a, D40).
  */
 final class TestsCommand {
@@ -31,9 +31,10 @@ final class TestsCommand {
         if (root == null || !ReportCommand.FINDINGS_V1.equals(root.get("schema"))) {
             throw new Args.UsageException(file + ": not " + ReportCommand.FINDINGS_V1);
         }
-        if (LockIn.python(root)) { // F10: everything this command writes is Java (JUnit, MockMvc)
-            throw new Args.UsageException("seismo tests writes Java tests (JUnit and MockMvc); it does not support "
-                    + "Python projects yet. The findings and report.html list the changed responses.");
+        boolean python = LockIn.python(root);
+        if (python && (a.flag("snapshot") || a.flag("uncovered"))) { // F10: those write Java test classes
+            throw new Args.UsageException("--snapshot and --uncovered write Java tests (JUnit and MockMvc); they do "
+                    + "not support Python projects yet. Without them, seismo tests writes the pytest lock-in asserts.");
         }
         if (a.flag("snapshot")) { // B (D40): standalone JUnit snapshot tests from the baseline's raw observations
             String pkg = a.get("package", null);
@@ -93,7 +94,8 @@ final class TestsCommand {
         String id = a.get("id", "");
         List<String> ids = id.isBlank() ? List.of() : Arrays.stream(id.split(",")).map(String::strip).toList();
         Path target = out.resolve("lock-in.md");
-        Files.writeString(target, LockIn.markdown(root, ids), StandardCharsets.UTF_8);
+        Files.writeString(target, python ? PyLockIn.markdown(root, ids) : LockIn.markdown(root, ids),
+                StandardCharsets.UTF_8);
         System.out.println("lock-in: " + target);
         return 0;
     }

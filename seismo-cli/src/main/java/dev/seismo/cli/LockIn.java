@@ -293,8 +293,8 @@ final class LockIn {
     }
 
     /**
-     * F10: whether the findings come from a Python project (either side's environment names Python). The lock-in
-     * assertions, the test skeletons and the snapshot tests are Java (MockMvc) code, so they are not offered there.
+     * F10: whether the findings come from a Python project (either side's environment names Python). Lock-in
+     * assertions are then pytest asserts ({@link PyLockIn}); the test skeletons and snapshot tests stay Java only.
      */
     static boolean python(Map<String, Object> root) {
         Map<String, Object> env = root == null ? null : Json.object(root.get("environment"));
@@ -312,11 +312,12 @@ final class LockIn {
 
     /** The "Lock it in" section of report.md: empty when no finding can be pinned. */
     static String section(Map<String, Object> root) {
-        if (root == null || python(root)) {
+        if (root == null) {
             return "";
         }
-        String md = markdown(root, List.of());
-        if (!md.contains("```java")) {
+        boolean py = python(root); // F10: pytest asserts instead of MockMvc lines
+        String md = py ? PyLockIn.markdown(root, List.of()) : markdown(root, List.of());
+        if (!md.contains(py ? "```python" : "```java")) {
             return "";
         }
         return "\n" + md.replace("\n## `", "\n### `").replaceFirst("^# ", "## ");
