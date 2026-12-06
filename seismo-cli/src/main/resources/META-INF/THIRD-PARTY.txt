@@ -1,0 +1,5 @@
+seismo.jar contains one third-party library, relocated to dev.seismo.shaded.snakeyaml.engine:
+
+  SnakeYAML Engine 3.2 (org.snakeyaml:snakeyaml-engine)
+  https://bitbucket.org/snakeyaml/snakeyaml-engine
+  License: Apache License, Version 2.0 (the text is in META-INF/LICENSE)

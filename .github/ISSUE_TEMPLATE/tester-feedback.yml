@@ -1,0 +1,49 @@
+name: Tester feedback
+description: What happened when you ran Seismo on your project (see TESTING.md).
+title: "Tester feedback: "
+labels: ["tester-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you for testing Seismo. Please do not paste report.html, findings.json or response values: they are
+        your API's responses. Finding ids (f-…), endpoint names and your description are enough.
+  - type: textarea
+    id: project
+    attributes:
+      label: Your project
+      description: Spring Boot version, roughly how many tests, test styles (MockMvc, real server, Testcontainers).
+    validations:
+      required: true
+  - type: textarea
+    id: run
+    attributes:
+      label: What ran
+      description: Which pull request (upgrade, refactor, feature), the verdict line Seismo printed, the exit code, how long it took.
+    validations:
+      required: true
+  - type: textarea
+    id: false-alarms
+    attributes:
+      label: False alarms or wrong labels
+      description: Finding ids and why each is not a real change, or why its label is wrong.
+  - type: textarea
+    id: misses
+    attributes:
+      label: Changes Seismo missed
+      description: A change you know happened that Seismo did not report.
+  - type: textarea
+    id: confusing
+    attributes:
+      label: Confusing parts
+      description: Wording in the comment or report you had to read twice; error messages.
+  - type: textarea
+    id: lockin
+    attributes:
+      label: Lock it in
+      description: Did you paste a "Lock it in" assertion from the report? Did it compile, pass on the base and fail on the change?
+  - type: textarea
+    id: verdict
+    attributes:
+      label: Would you keep it on your pull requests?
+      description: Why or why not, and what would change your mind.

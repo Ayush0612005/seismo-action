@@ -1,0 +1,29 @@
+{
+  "protocol": "seismo.observation/v1",
+  "tool": "seismo 0.1.0-SNAPSHOT",
+  "runner": "java-maven",
+  "label": "A2",
+  "commit": "1334fb4c591cd1a5ecaa8afdab6a522b988998ce",
+  "rev": "1334fb4c591cd1a5ecaa8afdab6a522b988998ce",
+  "startedAt": "2026-12-04T16:29:01.111583600Z",
+  "finishedAt": "2026-12-04T16:29:23.552426800Z",
+  "durationSeconds": 22,
+  "command": [
+    "mvn.cmd",
+    "-B",
+    "-ntp",
+    "test",
+    "-Dmaven.test.failure.ignore=true"
+  ],
+  "exitStatus": 0,
+  "build": "ok",
+  "maven": "Apache Maven 3.9.11 (3e54c93a704957b63ee3494413a2b544fd3d825b)",
+  "java": "Java version: 25.0.1, vendor: Oracle Corporation",
+  "os": "Windows 11 10.0",
+  "image": null,
+  "springBoot": "3.5.16",
+  "parallelTests": false,
+  "tests": 8,
+  "exchanges": 11,
+  "containerImages": []
+}

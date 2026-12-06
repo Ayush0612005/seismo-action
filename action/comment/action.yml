@@ -1,0 +1,180 @@
+# Seismo, job 2 (step 2c; check run F1c, D40): post, update or delete the one Seismo comment on the pull request,
+# and post the "Seismo verdict" check run on its head commit.
+# Runs on workflow_run in the base repository's context. It never checks out or runs the pull request's code: it
+# downloads the seismo-report artifact, which came from the job that ran that code and is therefore untrusted, and
+# builds the comment and the check with Seismo's own source. Needs actions: read, pull-requests: write and
+# checks: write.
+# The check run always ends: if job 1 failed, timed out or was cancelled, or its artifact is missing or invalid, the
+# check is "failure" with the reason, so a required check never stays pending.
+name: Seismo comment
+description: Post Seismo's findings as one pull request comment and its verdict as a check run (never runs PR code).
+
+inputs:
+  github-token:
+    description: Token with actions read, pull-requests write and checks write.
+    default: ${{ github.token }}
+  gate:
+    description: >-
+      auto (default), true or false. true: the "Seismo verdict" check passes only when nothing is counted and the
+      coverage gate (min-coverage) is not failed; anything else fails, so it can be a required check for automerge.
+      false: information only; inconclusive and non-blocking findings are neutral. auto: true for dependency pull
+      requests (author dependabot[bot] or renovate[bot], or the dependency-label), false otherwise.
+    default: auto
+  dependency-label:
+    description: A pull request label that also marks a dependency pull request (for gate auto). Empty = none.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Check the event
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        RUN_EVENT: ${{ github.event.workflow_run.event }}
+        GATE: ${{ inputs.gate }}
+      run: |
+        [ "$EVENT" = "workflow_run" ] || { echo "::error::seismo comment runs on workflow_run only"; exit 1; }
+        [[ "$GATE" =~ ^(auto|true|false)$ ]] || { echo "::error::seismo: gate is auto, true or false"; exit 1; }
+        [ "$RUN_EVENT" = "pull_request" ] || { echo "not a pull request run ($RUN_EVENT); nothing to do"; exit 0; }
+
+    # a missing artifact (job 1 failed, timed out or was cancelled) is reported by the check, not an error here
+    - uses: actions/download-artifact@v8
+      if: ${{ github.event.workflow_run.event == 'pull_request' }}
+      continue-on-error: true
+      with:
+        name: seismo-report
+        path: ${{ runner.temp }}/seismo-artifact
+        run-id: ${{ github.event.workflow_run.id }}
+        github-token: ${{ inputs.github-token }}
+
+    - name: Check the artifact and the pull request
+      id: pr
+      if: ${{ github.event.workflow_run.event == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        DEP_LABEL: ${{ inputs.dependency-label }}
+      run: |
+        dir="$RUNNER_TEMP/seismo-artifact"
+        [ -d "$dir" ] || { echo "::error::no seismo-report artifact (see the Seismo verdict check)"; exit 1; }
+        size=$(du -sb "$dir" | cut -f1)
+        [ "$size" -le 104857600 ] || { echo "::error::artifact larger than 100 MiB"; exit 1; }
+        n=$(jq -r '.number' "$dir/pr.json")
+        [[ "$n" =~ ^[1-9][0-9]{0,9}$ ]] || { echo "::error::pr.json has no valid pull request number"; exit 1; }
+        # the number comes from the untrusted artifact: accept it only if that pull request's head is this run's head
+        gh api "repos/$REPO/pulls/$n" > "$RUNNER_TEMP/seismo-pr.json"
+        api_sha=$(jq -r '.head.sha' "$RUNNER_TEMP/seismo-pr.json")
+        [ "$api_sha" = "$RUN_HEAD_SHA" ] || { echo "::error::pull request $n is not at $RUN_HEAD_SHA"; exit 1; }
+        echo "number=$n" >> "$GITHUB_OUTPUT"
+        # a dependency pull request: by its author, or by the configured label (gate auto)
+        author=$(jq -r '.user.login' "$RUNNER_TEMP/seismo-pr.json")
+        bot=false
+        case "$author" in "dependabot[bot]"|"renovate[bot]") bot=true ;; esac
+        if [ -n "$DEP_LABEL" ] && jq -e --arg l "$DEP_LABEL" 'any(.labels[]; .name == $l)' \
+          "$RUNNER_TEMP/seismo-pr.json" >/dev/null; then
+          bot=true
+        fi
+        echo "dependency pull request: $bot (author $author)"
+        echo "bot=$bot" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/setup-java@v6
+      if: ${{ always() && github.event.workflow_run.event == 'pull_request' }}
+      with:
+        distribution: temurin
+        java-version: "21"
+
+    # released: the checked jar of this version (2c′); development: built from the Action's own source
+    - name: Get Seismo
+      if: ${{ always() && github.event.workflow_run.event == 'pull_request' }}
+      shell: bash
+      env:
+        ACTION_REPO: ${{ github.action_repository }}
+      run: bash "$GITHUB_ACTION_PATH/../get-seismo.sh" "$GITHUB_ACTION_PATH/.." "$ACTION_REPO"
+
+    - name: Post, update or delete the comment
+      if: ${{ steps.pr.outcome == 'success' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        N: ${{ steps.pr.outputs.number }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+      run: |
+        dir="$RUNNER_TEMP/seismo-artifact"
+        set +e
+        java -jar "$RUNNER_TEMP/seismo-bin/seismo.jar" comment --out "$dir" --run-url "$RUN_URL"
+        code=$?
+        set -e
+        existing=$(gh api --paginate "repos/$REPO/issues/$N/comments" \
+          --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- seismo -->"))) | .id' \
+          | head -n 1)
+        if [ "$code" = "0" ]; then
+          # leak audit (2d) on the comment before it is posted: fail closed
+          mkdir -p "$RUNNER_TEMP/seismo-audit" && cp "$dir/comment.md" "$RUNNER_TEMP/seismo-audit/"
+          if ! java -jar "$RUNNER_TEMP/seismo-bin/seismo.jar" audit --out "$RUNNER_TEMP/seismo-audit"; then
+            echo "::error::the leak audit flagged the comment; not posted (see the report artifact)"; exit 1
+          fi
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F "body=@$dir/comment.md" >/dev/null
+            echo "updated comment $existing"
+          else
+            gh api "repos/$REPO/issues/$N/comments" -F "body=@$dir/comment.md" >/dev/null
+            echo "posted a comment"
+          fi
+        elif [ "$code" = "4" ]; then
+          if [ -n "$existing" ]; then
+            gh api -X DELETE "repos/$REPO/issues/comments/$existing"
+            echo "no findings: deleted comment $existing"
+          else
+            echo "no findings: nothing to post"
+          fi
+        else
+          echo "::error::seismo comment failed (exit $code)"; exit 1
+        fi
+
+    # always last and always run: the required check must end, whatever happened above
+    - name: Post the Seismo verdict check
+      if: ${{ always() && github.event.workflow_run.event == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+        GATE: ${{ inputs.gate }}
+        BOT: ${{ steps.pr.outputs.bot }}
+      run: |
+        dir="$RUNNER_TEMP/seismo-artifact"
+        mkdir -p "$dir" "$RUNNER_TEMP/seismo-check"
+        check="$RUNNER_TEMP/seismo-check/check.json"
+        gate="$GATE"
+        if [ "$gate" = "auto" ]; then
+          if [ "$BOT" = "true" ]; then gate=true; else gate=false; fi
+        fi
+        [[ "$gate" =~ ^(true|false)$ ]] || gate=true
+        if [ -f "$RUNNER_TEMP/seismo-bin/seismo.jar" ]; then
+          java -jar "$RUNNER_TEMP/seismo-bin/seismo.jar" check --out "$dir" --file "$check" --gate "$gate" \
+            --run-conclusion "$RUN_CONCLUSION" --head-sha "$HEAD_SHA" --run-url "$RUN_URL" || rm -f "$check"
+        fi
+        if [ ! -s "$check" ]; then
+          jq -n --arg url "$RUN_URL" '{conclusion: "failure", title: "Seismo could not build its verdict",
+            summary: ("The comment job failed before it could read the report. See [the run](" + $url + ").")}' \
+            > "$check"
+        fi
+        # leak audit (2d) on what the check shows: if flagged, the details are withheld, the conclusion stays
+        mkdir -p "$RUNNER_TEMP/seismo-check-audit"
+        jq -r '.title + "\n\n" + .summary' "$check" > "$RUNNER_TEMP/seismo-check-audit/comment.md"
+        if [ -f "$RUNNER_TEMP/seismo-bin/seismo.jar" ] \
+          && ! java -jar "$RUNNER_TEMP/seismo-bin/seismo.jar" audit --out "$RUNNER_TEMP/seismo-check-audit"; then
+          echo "::error::the leak audit flagged the check summary; details withheld"
+          jq '.title = "Details withheld" | .summary = "The leak audit flagged this summary. See the report artifact."' \
+            "$check" > "$check.tmp"
+          mv "$check.tmp" "$check"
+        fi
+        jq --arg sha "$HEAD_SHA" '{name: "Seismo verdict", head_sha: $sha, status: "completed",
+          conclusion: .conclusion, output: {title: .title, summary: .summary}}' "$check" \
+          | gh api "repos/$REPO/check-runs" --input - --jq '"posted check run \(.id): \(.conclusion)"'

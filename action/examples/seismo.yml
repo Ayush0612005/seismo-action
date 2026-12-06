@@ -1,0 +1,29 @@
+# .github/workflows/seismo.yml in your repository: compares the pull request's base and head.
+# This job runs the pull request's code: pull_request event (never pull_request_target), read-only token, no
+# secrets, no persisted credentials. The comment is posted by seismo-comment.yml, which never runs that code.
+name: seismo
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seismo-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  seismo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Until the public repository exists (D38) the Action lives in this private repository.
+      - uses: Ayush0612005/seismo-action/action@main
+        with:
+          fail-on: regression
+          inconclusive: warn

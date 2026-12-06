@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:seismo:protocol:manifest:v1",
+  "title": "manifest.json of one side (A, A2, B or N) of a comparison",
+  "description": "Lenient published schema; readers must accept fields they do not know. Written by seismo run next to observations.jsonl. No local paths.",
+  "type": "object",
+  "required": [
+    "protocol",
+    "tool",
+    "runner",
+    "label",
+    "commit",
+    "rev",
+    "startedAt",
+    "finishedAt",
+    "durationSeconds",
+    "command",
+    "exitStatus",
+    "build",
+    "maven",
+    "java",
+    "os",
+    "image",
+    "springBoot",
+    "parallelTests",
+    "tests",
+    "exchanges",
+    "containerImages"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "seismo.observation/v1"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "runner": {
+      "description": "java-maven",
+      "anyOf": [
+        {
+          "enum": [
+            "java-maven"
+          ]
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "label": {
+      "description": "A, A2, B, or N (no capture)",
+      "anyOf": [
+        {
+          "enum": [
+            "A",
+            "A2",
+            "B",
+            "N"
+          ]
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "rev": {
+      "type": "string"
+    },
+    "startedAt": {
+      "type": "string"
+    },
+    "finishedAt": {
+      "type": "string"
+    },
+    "durationSeconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "testSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "the project's test command alone; added after the first artifacts, so optional"
+    },
+    "capture": {
+      "type": "boolean",
+      "description": "added after the first artifacts, so optional"
+    },
+    "command": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exitStatus": {
+      "type": "integer"
+    },
+    "build": {
+      "description": "ok or failed",
+      "anyOf": [
+        {
+          "enum": [
+            "ok",
+            "failed"
+          ]
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "maven": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "java": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "os": {
+      "type": "string"
+    },
+    "image": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "springBoot": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "parallelTests": {
+      "type": "boolean"
+    },
+    "tests": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exchanges": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "containerImages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,0 +1,400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:seismo:protocol:observation:v1",
+  "title": "seismo.observation/v1 record (one line of observations.jsonl)",
+  "description": "Lenient published schema. Readers must accept fields they do not know (additionalProperties is true everywhere) and records of kinds they do not know, which they skip. seq is assigned per capture file (each test JVM starts at 1, and the dep.resolved records added by seismo run start at 1 again), so it is not unique within a side; a record is located by its physical line number. Files are UTF-8 with one record per line; writers end each line with \"\\n\", readers also accept \"\\r\\n\".",
+  "type": "object",
+  "required": [
+    "schema",
+    "kind",
+    "seq",
+    "testId",
+    "key",
+    "value"
+  ],
+  "properties": {
+    "schema": {
+      "const": "seismo.observation/v1"
+    },
+    "kind": {
+      "description": "Record kind. Known values are listed; readers skip kinds they do not know.",
+      "anyOf": [
+        {
+          "enum": [
+            "http.exchange",
+            "http.mappings",
+            "test.outcome",
+            "dep.resolved"
+          ]
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "testId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "JUnit unique id of the test that produced the record, or null"
+    },
+    "key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Comparison key; baseline and candidate records are matched by (kind, key). Null for exchanges outside any test."
+    },
+    "value": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "http.exchange"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/httpExchange"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "http.mappings"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/httpMappings"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "test.outcome"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/testOutcome"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "dep.resolved"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "$ref": "#/$defs/depResolved"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "headers": {
+      "type": "object",
+      "description": "Header name to its values. Authorization, cookie and similar headers are masked at capture.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "body": {
+      "type": "object",
+      "description": "JSON bodies up to the size limit are kept as text; larger ones as hash and preview; others as hash and content type only.",
+      "required": [
+        "contentType",
+        "size",
+        "sha256",
+        "json"
+      ],
+      "properties": {
+        "contentType": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "json": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "preview": {
+          "type": "string"
+        }
+      }
+    },
+    "httpExchange": {
+      "type": "object",
+      "required": [
+        "method",
+        "pathPattern",
+        "endpoint",
+        "dispatch",
+        "uri",
+        "query",
+        "transport",
+        "attribution",
+        "parallelConfigured",
+        "status",
+        "exception",
+        "requestHeaders",
+        "requestBody",
+        "responseHeaders",
+        "responseBody"
+      ],
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "pathPattern": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "\"METHOD /pattern\", or \"METHOD UNMATCHED /uri\""
+        },
+        "dispatch": {
+          "description": "REQUEST or ERROR",
+          "anyOf": [
+            {
+              "enum": [
+                "REQUEST",
+                "ERROR"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "uri": {
+          "type": "string"
+        },
+        "query": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "transport": {
+          "description": "mock or server",
+          "anyOf": [
+            {
+              "enum": [
+                "mock",
+                "server"
+              ]
+            },
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          ]
+        },
+        "attribution": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "capture": {
+          "description": "filter or mockmvc; added after the first artifacts, so optional",
+          "anyOf": [
+            {
+              "enum": [
+                "filter",
+                "mockmvc"
+              ]
+            },
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          ]
+        },
+        "parallelConfigured": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "exception": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "requestHeaders": {
+          "$ref": "#/$defs/headers"
+        },
+        "requestBody": {
+          "$ref": "#/$defs/body"
+        },
+        "responseHeaders": {
+          "$ref": "#/$defs/headers"
+        },
+        "responseBody": {
+          "$ref": "#/$defs/body"
+        }
+      }
+    },
+    "httpMappings": {
+      "type": "object",
+      "required": [
+        "springVersion",
+        "bootVersion",
+        "endpoints",
+        "mappings"
+      ],
+      "properties": {
+        "springVersion": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "bootVersion": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "mapping",
+              "methods",
+              "patterns",
+              "handler"
+            ],
+            "properties": {
+              "mapping": {
+                "type": "string"
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "patterns": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "handler": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "testOutcome": {
+      "type": "object",
+      "required": [
+        "status",
+        "displayName",
+        "legacyName",
+        "throwable",
+        "parallelConfigured"
+      ],
+      "properties": {
+        "status": {
+          "description": "SUCCESSFUL, FAILED, ABORTED or SKIPPED",
+          "anyOf": [
+            {
+              "enum": [
+                "SUCCESSFUL",
+                "FAILED",
+                "ABORTED",
+                "SKIPPED"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "legacyName": {
+          "type": "string"
+        },
+        "throwable": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "parallelConfigured": {
+          "type": "boolean"
+        },
+        "container": {
+          "type": "boolean",
+          "description": "true for a test class that failed as a whole; added after the first artifacts, so optional"
+        }
+      }
+    },
+    "depResolved": {
+      "type": "object",
+      "required": [
+        "version",
+        "scope"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

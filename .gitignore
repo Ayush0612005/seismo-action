@@ -1,0 +1,22 @@
+target/
+*.class
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Spike working data (candidates, results, logs) stays local
+spikes/*/work/
+
+# local tools (GitHub CLI binary)
+tools/gh/
+spikes/*/actions-result/
+
+spikes/replay/results/
+
+# Local scratch (fixture extraction, search scripts)
+work/
+
+# Downloaded run artifacts (unredacted evidence) stay local
+runs/

@@ -1,0 +1,897 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:seismo:test:findings-strict:v1",
+  "title": "Strict test-only variant of urn:seismo:protocol:findings:v1",
+  "description": "What seismo compare writes TODAY, exactly: closed objects, id and evidence required, current label, category and kind values only; see observation-v1.strict.schema.json.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tool",
+    "verdict",
+    "exitCode",
+    "inconclusiveReason",
+    "inconclusive",
+    "counts",
+    "noise",
+    "coverage",
+    "tests",
+    "findings",
+    "config",
+    "environment",
+    "dependencyChanges",
+    "uncovered",
+    "headline",
+    "dependencySummary",
+    "upgrades"
+  ],
+  "properties": {
+    "schema": {
+      "const": "seismo.findings/v1"
+    },
+    "tool": {
+      "type": "string",
+      "pattern": "^seismo "
+    },
+    "verdict": {
+      "type": "string"
+    },
+    "headline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exitCode": {
+      "enum": [
+        0,
+        1,
+        2
+      ]
+    },
+    "inconclusiveReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "inconclusive": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "code",
+            "side",
+            "file",
+            "line",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "enum": [
+                "protocol-newer",
+                "record-corrupt",
+                "record-truncated",
+                "build-failed",
+                "parallel-tests",
+                "no-exchanges"
+              ]
+            },
+            "side": {
+              "enum": [
+                "A",
+                "A2",
+                "B",
+                null
+              ]
+            },
+            "file": {
+              "enum": [
+                "observations.jsonl",
+                "manifest.json",
+                null
+              ]
+            },
+            "line": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "unevaluatedProperties": false
+        }
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "regression",
+        "breaking",
+        "changed",
+        "inconclusive",
+        "noise"
+      ],
+      "properties": {
+        "regression": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "breaking": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inconclusive": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "noise": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "noise": {
+      "type": "object",
+      "required": [
+        "repeatRun",
+        "exchangesCompared",
+        "exchangesDiffering"
+      ],
+      "properties": {
+        "repeatRun": {
+          "type": "boolean"
+        },
+        "exchangesCompared": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exchangesDiffering": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "registeredEndpoints",
+        "exercisedEndpointsBaseline",
+        "exercisedEndpointsCandidate",
+        "percent",
+        "minimum",
+        "passed"
+      ],
+      "properties": {
+        "registeredEndpoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exercisedEndpointsBaseline": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exercisedEndpointsCandidate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "percent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "minimum": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "passed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "tests": {
+      "type": "object",
+      "required": [
+        "baseline",
+        "candidate"
+      ],
+      "properties": {
+        "baseline": {
+          "type": "object",
+          "required": [
+            "total",
+            "successful"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "successful": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "unevaluatedProperties": false
+        },
+        "candidate": {
+          "type": "object",
+          "required": [
+            "total",
+            "successful"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "successful": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "unevaluatedProperties": false
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "A",
+        "A2",
+        "B"
+      ],
+      "properties": {
+        "A": {
+          "$ref": "#/$defs/sideEnvironment"
+        },
+        "A2": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sideEnvironment"
+            }
+          ]
+        },
+        "B": {
+          "$ref": "#/$defs/sideEnvironment"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "dependencyChanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "artifact",
+          "change",
+          "direct"
+        ],
+        "properties": {
+          "artifact": {
+            "type": "string",
+            "minLength": 1
+          },
+          "change": {
+            "type": "string",
+            "minLength": 1
+          },
+          "direct": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "unevaluatedProperties": false
+      }
+    },
+    "dependencySummary": {
+      "type": "object",
+      "required": [
+        "changed",
+        "direct",
+        "transitive"
+      ],
+      "properties": {
+        "changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "direct": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "transitive": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "upgrades": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "from",
+          "to",
+          "artifacts"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "artifacts": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "unevaluatedProperties": false
+      }
+    },
+    "uncovered": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "config": {
+      "type": "object",
+      "required": [
+        "status",
+        "source",
+        "sha256",
+        "headDiffers",
+        "message",
+        "redact",
+        "ignored",
+        "accepted",
+        "unusedRules",
+        "expiringSoon",
+        "expired"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "base",
+            "flag",
+            "none",
+            "head-only"
+          ]
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "file",
+                "commit"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              },
+              "unevaluatedProperties": false
+            }
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "headDiffers": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "redact": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "field"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  }
+                },
+                "unevaluatedProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^\\$"
+                  }
+                },
+                "unevaluatedProperties": false
+              }
+            ]
+          }
+        },
+        "ignored": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unusedRules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ruleRef"
+          }
+        },
+        "expiringSoon": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ruleRefExpiring"
+          }
+        },
+        "expired": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ruleRefExpired"
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "category",
+        "endpoint",
+        "testId",
+        "key",
+        "path",
+        "kind",
+        "before",
+        "repeat",
+        "after",
+        "note",
+        "evidence",
+        "policy"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^f-[0-9a-f]{16}(-[0-9]+)?$"
+        },
+        "label": {
+          "enum": [
+            "regression",
+            "breaking",
+            "changed",
+            "inconclusive"
+          ]
+        },
+        "category": {
+          "enum": [
+            "test",
+            "test-class",
+            "status",
+            "header",
+            "content-type",
+            "body",
+            "call"
+          ]
+        },
+        "endpoint": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "testId": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "key": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "path": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "kind": {
+          "enum": [
+            "added",
+            "removed",
+            "replaced",
+            "type",
+            "value",
+            "format",
+            "changed",
+            "failed",
+            "recovered"
+          ]
+        },
+        "before": {
+          "type": "string"
+        },
+        "repeat": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "after": {
+          "type": "string"
+        },
+        "note": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "policy": {
+          "$ref": "#/$defs/policy"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "side",
+        "run",
+        "line",
+        "seq",
+        "record"
+      ],
+      "properties": {
+        "side": {
+          "enum": [
+            "A",
+            "A2",
+            "B"
+          ]
+        },
+        "run": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "record": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "sideEnvironment": {
+      "type": "object",
+      "required": [
+        "commit",
+        "build",
+        "springBoot",
+        "java",
+        "maven",
+        "os",
+        "runnerImage",
+        "containerImages",
+        "testsPassed",
+        "tests",
+        "testClassesFailed",
+        "exchanges",
+        "endpointsRegistered",
+        "endpointsExercised",
+        "durationSeconds"
+      ],
+      "properties": {
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "springBoot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "java": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maven": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "os": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runnerImage": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "containerImages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "testsPassed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "testClassesFailed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exchanges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endpointsRegistered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endpointsExercised": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "durationSeconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "ruleRef": {
+      "type": "object",
+      "required": [
+        "rule",
+        "line"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string",
+          "pattern": "^(ignore|accept|redact|unordered)\\[[0-9]+\\]$"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "ruleRefExpiring": {
+      "type": "object",
+      "required": [
+        "rule",
+        "line",
+        "expires"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string",
+          "pattern": "^accept\\[[0-9]+\\]$"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expires": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "ruleRefExpired": {
+      "type": "object",
+      "required": [
+        "rule",
+        "line",
+        "expires",
+        "matched"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string",
+          "pattern": "^accept\\[[0-9]+\\]$"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expires": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "matched": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "policy": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "action",
+            "rule",
+            "reason",
+            "expires",
+            "source"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "ignored",
+                "accepted"
+              ]
+            },
+            "rule": {
+              "type": "string",
+              "pattern": "^(ignore|accept)\\[[0-9]+\\]$"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "expires": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "file",
+                "commit",
+                "line"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9a-f]{40}$"
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "unevaluatedProperties": false
+            }
+          },
+          "unevaluatedProperties": false
+        }
+      ]
+    }
+  }
+}

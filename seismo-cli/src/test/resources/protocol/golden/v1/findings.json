@@ -1,0 +1,207 @@
+{
+  "schema": "seismo.findings/v1",
+  "tool": "seismo 0.1.0-SNAPSHOT",
+  "verdict": "0 regression(s), 0 breaking change(s), 5 other finding(s) to review.",
+  "exitCode": 0,
+  "inconclusiveReason": null,
+  "inconclusive": null,
+  "counts": {
+    "regression": 0,
+    "breaking": 0,
+    "changed": 5,
+    "inconclusive": 0,
+    "noise": 0
+  },
+  "noise": {
+    "repeatRun": true,
+    "exchangesCompared": 11,
+    "exchangesDiffering": 0
+  },
+  "coverage": {
+    "registeredEndpoints": 4,
+    "exercisedEndpointsBaseline": 3,
+    "exercisedEndpointsCandidate": 3
+  },
+  "findings": [
+    {
+      "id": "f-303fb8f7134eb831",
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders/{id}",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderNoFiltersTest]/[method:createsGetsAndMissesOrders()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderNoFiltersTest]/[method:createsGetsAndMissesOrders()] | GET /api/orders/{id} | 0",
+      "path": "$.amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null,
+      "evidence": [
+        {
+          "side": "A",
+          "run": "sha256:ae78679211d8335d50fc48cca533bf022db11c734adc97aebe625092425f7c59",
+          "line": 6,
+          "seq": 6,
+          "record": "sha256:2ae0fdb4c5135f7bc8869c655310288f5398a485292076570db60a2a89f65b25"
+        },
+        {
+          "side": "A2",
+          "run": "sha256:53d9e4e0e08fbba7d1473d6cfd696c0f88fc185c64672eef0b1a8f6914d72ad5",
+          "line": 6,
+          "seq": 6,
+          "record": "sha256:2ae0fdb4c5135f7bc8869c655310288f5398a485292076570db60a2a89f65b25"
+        },
+        {
+          "side": "B",
+          "run": "sha256:27ab7b0c5f7fdab655d26d457a115aa251fc9c1eed6a87825488035120744c9e",
+          "line": 6,
+          "seq": 6,
+          "record": "sha256:abcc7b75c4a85d0c8b9b25a12768a2075b9ebed9cbecb7f36af88d60677e5b60"
+        }
+      ]
+    },
+    {
+      "id": "f-ebeac8f2c048eb03",
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders/{id}",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderNoFiltersTest]/[method:createsGetsAndMissesOrders()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderNoFiltersTest]/[method:createsGetsAndMissesOrders()] | GET /api/orders/{id} | 1",
+      "path": "$.amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null,
+      "evidence": [
+        {
+          "side": "A",
+          "run": "sha256:ae78679211d8335d50fc48cca533bf022db11c734adc97aebe625092425f7c59",
+          "line": 7,
+          "seq": 7,
+          "record": "sha256:d8b248d00271e8a1797d107cefb46add4d3be1df59e2e7e1e81f61e8f17ce396"
+        },
+        {
+          "side": "A2",
+          "run": "sha256:53d9e4e0e08fbba7d1473d6cfd696c0f88fc185c64672eef0b1a8f6914d72ad5",
+          "line": 7,
+          "seq": 7,
+          "record": "sha256:d8b248d00271e8a1797d107cefb46add4d3be1df59e2e7e1e81f61e8f17ce396"
+        },
+        {
+          "side": "B",
+          "run": "sha256:27ab7b0c5f7fdab655d26d457a115aa251fc9c1eed6a87825488035120744c9e",
+          "line": 7,
+          "seq": 7,
+          "record": "sha256:47281424c50cab4bf78fd5539cc5b46eaa79281d3f27dd2f09edcc3b0e24fa1e"
+        }
+      ]
+    },
+    {
+      "id": "f-80a3960ca64b6731",
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders/{id}",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderServerTest]/[method:getsOrderOverRealHttp()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderServerTest]/[method:getsOrderOverRealHttp()] | GET /api/orders/{id} | 0",
+      "path": "$.amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null,
+      "evidence": [
+        {
+          "side": "A",
+          "run": "sha256:ae78679211d8335d50fc48cca533bf022db11c734adc97aebe625092425f7c59",
+          "line": 10,
+          "seq": 10,
+          "record": "sha256:da8dba6374d8aebb53ca5b1cf92f838d258587266ade8a67058d6a02580481ba"
+        },
+        {
+          "side": "A2",
+          "run": "sha256:53d9e4e0e08fbba7d1473d6cfd696c0f88fc185c64672eef0b1a8f6914d72ad5",
+          "line": 10,
+          "seq": 10,
+          "record": "sha256:41e2ab347756a0754e30c40e4066305bda46a51ffc6eeb6ce431f7cc35061910"
+        },
+        {
+          "side": "B",
+          "run": "sha256:27ab7b0c5f7fdab655d26d457a115aa251fc9c1eed6a87825488035120744c9e",
+          "line": 10,
+          "seq": 10,
+          "record": "sha256:56009503378ba4dbb49880306263416738aa674e5ad9cabd74b888b0633e1385"
+        }
+      ]
+    },
+    {
+      "id": "f-862f0781a4f14045",
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders/{id}",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderWebMvcTest]/[method:getsOrder()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderWebMvcTest]/[method:getsOrder()] | GET /api/orders/{id} | 0",
+      "path": "$.amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null,
+      "evidence": [
+        {
+          "side": "A",
+          "run": "sha256:ae78679211d8335d50fc48cca533bf022db11c734adc97aebe625092425f7c59",
+          "line": 19,
+          "seq": 19,
+          "record": "sha256:fbcbb7ceb57950c9fdee904bc9263b18f5347ea9f7957c655488c5483d9f4a80"
+        },
+        {
+          "side": "A2",
+          "run": "sha256:53d9e4e0e08fbba7d1473d6cfd696c0f88fc185c64672eef0b1a8f6914d72ad5",
+          "line": 19,
+          "seq": 19,
+          "record": "sha256:fbcbb7ceb57950c9fdee904bc9263b18f5347ea9f7957c655488c5483d9f4a80"
+        },
+        {
+          "side": "B",
+          "run": "sha256:27ab7b0c5f7fdab655d26d457a115aa251fc9c1eed6a87825488035120744c9e",
+          "line": 19,
+          "seq": 19,
+          "record": "sha256:80b0acbf79aa5a49f23c91a3298db14d7768d89e30c26e1b2540ab327d8e4921"
+        }
+      ]
+    },
+    {
+      "id": "f-c4a40e498cb45f56",
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderMockMvcTest]/[method:createsAndListsOrders()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderMockMvcTest]/[method:createsAndListsOrders()] | GET /api/orders | 0",
+      "path": "$[0].amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null,
+      "evidence": [
+        {
+          "side": "A",
+          "run": "sha256:ae78679211d8335d50fc48cca533bf022db11c734adc97aebe625092425f7c59",
+          "line": 3,
+          "seq": 3,
+          "record": "sha256:73556168a1fecf605e572d139171847124e19900770895fd6ae515e2ef88cc82"
+        },
+        {
+          "side": "A2",
+          "run": "sha256:53d9e4e0e08fbba7d1473d6cfd696c0f88fc185c64672eef0b1a8f6914d72ad5",
+          "line": 3,
+          "seq": 3,
+          "record": "sha256:70f945e898d04f83daba53c4ca02e108b9505a4b35c579e425da58942e2a7c68"
+        },
+        {
+          "side": "B",
+          "run": "sha256:27ab7b0c5f7fdab655d26d457a115aa251fc9c1eed6a87825488035120744c9e",
+          "line": 3,
+          "seq": 3,
+          "record": "sha256:4991a4ba786a952479edd0e650265e01c82bdff92502f0859a7c4573e9aaa2e8"
+        }
+      ]
+    }
+  ]
+}

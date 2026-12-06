@@ -1,0 +1,86 @@
+{
+  "schema": "seismo.findings/v1",
+  "tool": "seismo 0.1.0-SNAPSHOT",
+  "verdict": "0 regression(s), 0 breaking change(s), 5 other finding(s) to review.",
+  "exitCode": 0,
+  "inconclusiveReason": null,
+  "counts": {
+    "regression": 0,
+    "breaking": 0,
+    "changed": 5,
+    "inconclusive": 0,
+    "noise": 0
+  },
+  "noise": {
+    "repeatRun": true,
+    "exchangesCompared": 11,
+    "exchangesDiffering": 0
+  },
+  "coverage": {
+    "registeredEndpoints": 4,
+    "exercisedEndpointsBaseline": 3,
+    "exercisedEndpointsCandidate": 3
+  },
+  "findings": [
+    {
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders/{id}",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderNoFiltersTest]/[method:createsGetsAndMissesOrders()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderNoFiltersTest]/[method:createsGetsAndMissesOrders()] | GET /api/orders/{id} | 0",
+      "path": "$.amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null
+    },
+    {
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders/{id}",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderNoFiltersTest]/[method:createsGetsAndMissesOrders()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderNoFiltersTest]/[method:createsGetsAndMissesOrders()] | GET /api/orders/{id} | 1",
+      "path": "$.amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null
+    },
+    {
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders/{id}",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderServerTest]/[method:getsOrderOverRealHttp()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderServerTest]/[method:getsOrderOverRealHttp()] | GET /api/orders/{id} | 0",
+      "path": "$.amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null
+    },
+    {
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders/{id}",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderWebMvcTest]/[method:getsOrder()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderWebMvcTest]/[method:getsOrder()] | GET /api/orders/{id} | 0",
+      "path": "$.amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null
+    },
+    {
+      "label": "changed",
+      "category": "body",
+      "endpoint": "GET /api/orders",
+      "testId": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderMockMvcTest]/[method:createsAndListsOrders()]",
+      "key": "[engine:junit-jupiter]/[class:dev.seismo.sample.OrderMockMvcTest]/[method:createsAndListsOrders()] | GET /api/orders | 0",
+      "path": "$[0].amount",
+      "kind": "format",
+      "before": "12.50",
+      "after": "12.5",
+      "note": null
+    }
+  ]
+}

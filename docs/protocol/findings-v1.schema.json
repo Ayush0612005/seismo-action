@@ -1,0 +1,779 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:seismo:protocol:findings:v1",
+  "title": "seismo.findings/v1 (findings.json written by seismo compare)",
+  "description": "Lenient published schema; readers must accept fields and label, category or kind values they do not know. Values are redacted. id and evidence were added in step 1a, so they are optional here.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tool",
+    "verdict",
+    "exitCode",
+    "inconclusiveReason",
+    "counts",
+    "noise",
+    "coverage",
+    "findings"
+  ],
+  "properties": {
+    "schema": {
+      "const": "seismo.findings/v1"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "verdict": {
+      "type": "string"
+    },
+    "headline": {
+      "description": "One-line headline (F1a, 6 Dec 2026): the upgrade, if any, and the main observed change, or the coverage when nothing changed. Optional.",
+      "type": "string"
+    },
+    "exitCode": {
+      "description": "0 no blocking findings, 1 blocking findings, 2 inconclusive",
+      "anyOf": [
+        {
+          "enum": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "type": "integer"
+        }
+      ]
+    },
+    "inconclusiveReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "inconclusive": {
+      "description": "Machine-readable reason when exitCode is 2, else null. Added in step 1c, so optional. Readers must accept codes they do not know.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "code",
+        "side",
+        "file",
+        "line",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "description": "protocol-newer: a side was written by a newer protocol version (upgrade seismo); record-corrupt: a record or manifest is not valid v1 data; record-truncated: the last line of observations.jsonl is cut off; build-failed; parallel-tests; no-exchanges",
+          "anyOf": [
+            {
+              "enum": [
+                "protocol-newer",
+                "record-corrupt",
+                "record-truncated",
+                "build-failed",
+                "parallel-tests",
+                "no-exchanges"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "side": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "A2",
+                "B"
+              ]
+            },
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          ]
+        },
+        "file": {
+          "description": "file name within the side's directory, or null",
+          "anyOf": [
+            {
+              "enum": [
+                "observations.jsonl",
+                "manifest.json"
+              ]
+            },
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "1-based line in file, or null"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "noise": {
+      "type": "object",
+      "required": [
+        "repeatRun",
+        "exchangesCompared",
+        "exchangesDiffering"
+      ],
+      "properties": {
+        "repeatRun": {
+          "type": "boolean"
+        },
+        "exchangesCompared": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exchangesDiffering": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "tests": {
+      "description": "Test outcomes per side: baseline (A) and candidate (B). Optional; added 5 Dec 2026.",
+      "type": "object",
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/testCounts"
+        },
+        "candidate": {
+          "$ref": "#/$defs/testCounts"
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "registeredEndpoints",
+        "exercisedEndpointsBaseline",
+        "exercisedEndpointsCandidate"
+      ],
+      "properties": {
+        "registeredEndpoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exercisedEndpointsBaseline": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exercisedEndpointsCandidate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "percent": {
+          "description": "exercisedEndpointsCandidate as a percent of registeredEndpoints, rounded down to one decimal; 0 when none are registered. Added 6 Dec 2026 (F1b).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "minimum": {
+          "description": "The --min-coverage gate in whole percent, or null without a gate (F1b).",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "passed": {
+          "description": "Whether the coverage reached the gate; null without a gate (F1b).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "environment": {
+      "description": "Each side's run environment and totals, from its manifest (step 2b); absent in older artifacts. A2 is null without a baseline repeat.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "A": {
+          "$ref": "#/$defs/sideEnvironment"
+        },
+        "A2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sideEnvironment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "B": {
+          "$ref": "#/$defs/sideEnvironment"
+        }
+      }
+    },
+    "dependencyChanges": {
+      "description": "Resolved dependencies that differ between A and B, sorted by artifact (step 2b); absent in older artifacts.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "artifact": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "direct": {
+            "description": "Declared by the project itself (true) or transitive (false); null when not recorded. Added 6 Dec 2026 (F1a).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "dependencySummary": {
+      "description": "Counts of dependencyChanges (F1a, 6 Dec 2026); direct and transitive are null when not recorded. Optional.",
+      "type": "object",
+      "properties": {
+        "changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "direct": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "transitive": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "upgrades": {
+      "description": "Named upgrades (F1a, 6 Dec 2026): Spring Boot when its version changed, then direct dependency version changes grouped by groupId. Optional.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "artifacts": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "uncovered": {
+      "description": "Endpoints registered on B that no exchange exercised, sorted (step 2b); absent in older artifacts.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "config": {
+      "description": "The .seismo.yml the comparison applied (step 2a); absent in older artifacts. Readers must accept status values they do not know.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "description": "base: read from the base commit; flag: given with --config; none: no config; head-only: found only on the head, not applied",
+          "anyOf": [
+            {
+              "enum": [
+                "base",
+                "flag",
+                "none",
+                "head-only"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "source": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "commit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "headDiffers": {
+          "type": "boolean",
+          "description": "the head has a different (or no) .seismo.yml; the base version was applied"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "redact": {
+          "type": "array",
+          "description": "the redact rules applied, so seismo show redacts the same way",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "ignored": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unusedRules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ruleRef"
+          }
+        },
+        "expiringSoon": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ruleRef"
+          }
+        },
+        "expired": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ruleRef"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "testCounts": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "successful": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "label",
+        "category",
+        "endpoint",
+        "testId",
+        "key",
+        "path",
+        "kind",
+        "before",
+        "after",
+        "note"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^f-[0-9a-f]{16}(-[0-9]+)?$",
+          "description": "stable across reruns: hash of label, category, endpoint, key, path and kind"
+        },
+        "label": {
+          "description": "Rule-based, never auto-accepted. Known values are listed; readers must accept values they do not know.",
+          "anyOf": [
+            {
+              "enum": [
+                "regression",
+                "breaking",
+                "changed",
+                "inconclusive"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "category": {
+          "anyOf": [
+            {
+              "enum": [
+                "test",
+                "test-class",
+                "status",
+                "header",
+                "content-type",
+                "body",
+                "call"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "endpoint": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "testId": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "key": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "path": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "added",
+                "removed",
+                "replaced",
+                "type",
+                "value",
+                "format",
+                "changed",
+                "failed",
+                "recovered"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "before": {
+          "description": "redacted, rendered for display; the full value since step 2b (earlier artifacts cut it at about 120 characters)"
+        },
+        "repeat": {
+          "description": "the value on the baseline repeat (A′), rendered like before; null without a repeat run (step 2b, optional)"
+        },
+        "after": {
+          "description": "redacted, rendered for display; the full value since step 2b (earlier artifacts cut it at about 120 characters)"
+        },
+        "note": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "policy": {
+          "$ref": "#/$defs/policy"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "description": "One raw record the finding rests on. line locates it (seq is not unique within a side); record is the sha256 of the line without its terminator; run is the sha256 of that side's manifest.json bytes, or null when the side had no manifest.",
+      "required": [
+        "side",
+        "run",
+        "seq",
+        "record"
+      ],
+      "properties": {
+        "side": {
+          "description": "A, A2 or B",
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "A2",
+                "B"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "run": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "record": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "sideEnvironment": {
+      "type": "object",
+      "description": "One side's environment. Values come from the manifest; counts are computed by seismo compare.",
+      "properties": {
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "springBoot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "java": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maven": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "os": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runnerImage": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "containerImages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "testsPassed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "testClassesFailed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exchanges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endpointsRegistered": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endpointsExercised": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "durationSeconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "ruleRef": {
+      "description": "A .seismo.yml rule: its list and index (ignore[0], accept[2], ...) and the line it starts on.",
+      "type": "object",
+      "required": [
+        "rule",
+        "line"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expires": {
+          "type": "string",
+          "description": "YYYY-MM-DD, for acceptances"
+        },
+        "matched": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "expired acceptances: how many findings they match (and which count again)"
+        }
+      }
+    },
+    "policy": {
+      "description": "Set when a .seismo.yml rule ignores or accepts the finding (step 2a), else null. The label stays as classified; the finding is listed but does not count for the exit code. Readers must accept actions they do not know.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "action",
+        "rule",
+        "source"
+      ],
+      "properties": {
+        "action": {
+          "description": "ignored: matched an ignore rule; accepted: matched an acceptance that has not expired",
+          "anyOf": [
+            {
+              "enum": [
+                "ignored",
+                "accepted"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "rule": {
+          "type": "string",
+          "description": "ignore[0], accept[2], ..."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expires": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD (inclusive) for acceptances, else null"
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "commit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "the base commit the config was read from; null when given with --config"
+            },
+            "line": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

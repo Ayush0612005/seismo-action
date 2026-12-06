@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:seismo:test:observation-strict:v1",
+  "title": "Strict test-only variant of urn:seismo:protocol:observation:v1",
+  "description": "What seismo-capture and seismo run emit TODAY, exactly: every object is closed and every field written today is required. Adding, renaming or dropping an emitted field fails a test until this file (and, for an added field, the published schema) is updated on purpose. Not published; readers use the lenient schema in docs/protocol.",
+  "type": "object",
+  "required": ["schema", "kind", "seq", "testId", "key", "value"],
+  "properties": {
+    "schema": { "const": "seismo.observation/v1" },
+    "kind": { "enum": ["http.exchange", "http.mappings", "test.outcome", "dep.resolved"] },
+    "seq": { "type": "integer", "minimum": 1 },
+    "testId": { "type": ["string", "null"] },
+    "key": { "type": ["string", "null"] },
+    "value": { "type": "object" }
+  },
+  "unevaluatedProperties": false,
+  "allOf": [
+    { "if": { "properties": { "kind": { "const": "http.exchange" } } },
+      "then": { "properties": { "value": { "$ref": "#/$defs/httpExchange" } } } },
+    { "if": { "properties": { "kind": { "const": "http.mappings" } } },
+      "then": { "properties": { "testId": { "type": "null" }, "key": { "const": "http.mappings" },
+        "value": { "$ref": "#/$defs/httpMappings" } } } },
+    { "if": { "properties": { "kind": { "const": "test.outcome" } } },
+      "then": { "properties": { "testId": { "type": "string" }, "key": { "type": "string" },
+        "value": { "$ref": "#/$defs/testOutcome" } } } },
+    { "if": { "properties": { "kind": { "const": "dep.resolved" } } },
+      "then": { "properties": { "testId": { "type": "null" }, "key": { "type": "string" },
+        "value": { "$ref": "#/$defs/depResolved" } } } }
+  ],
+  "$defs": {
+    "nullableString": { "type": ["string", "null"] },
+    "headers": {
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "type": "string" } }
+    },
+    "body": {
+      "type": "object",
+      "required": ["contentType", "size", "sha256", "json"],
+      "properties": {
+        "contentType": { "$ref": "#/$defs/nullableString" },
+        "size": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "json": { "type": "boolean" },
+        "text": { "type": "string" },
+        "truncated": { "const": true },
+        "preview": { "type": "string" }
+      },
+      "dependentRequired": { "truncated": ["preview"], "preview": ["truncated"] },
+      "unevaluatedProperties": false
+    },
+    "httpExchange": {
+      "type": "object",
+      "required": ["method", "pathPattern", "endpoint", "dispatch", "uri", "query", "transport", "attribution",
+        "capture", "parallelConfigured", "status", "exception", "requestHeaders", "requestBody", "responseHeaders",
+        "responseBody"],
+      "properties": {
+        "method": { "type": "string" },
+        "pathPattern": { "$ref": "#/$defs/nullableString" },
+        "endpoint": { "type": "string" },
+        "dispatch": { "enum": ["REQUEST", "ERROR"] },
+        "uri": { "type": "string" },
+        "query": { "$ref": "#/$defs/nullableString" },
+        "transport": { "enum": ["mock", "server", null] },
+        "attribution": { "$ref": "#/$defs/nullableString" },
+        "capture": { "enum": ["filter", "mockmvc"] },
+        "parallelConfigured": { "type": "boolean" },
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "exception": { "$ref": "#/$defs/nullableString" },
+        "requestHeaders": { "$ref": "#/$defs/headers" },
+        "requestBody": { "$ref": "#/$defs/body" },
+        "responseHeaders": { "$ref": "#/$defs/headers" },
+        "responseBody": { "$ref": "#/$defs/body" }
+      },
+      "unevaluatedProperties": false
+    },
+    "httpMappings": {
+      "type": "object",
+      "required": ["springVersion", "bootVersion", "endpoints", "mappings"],
+      "properties": {
+        "springVersion": { "$ref": "#/$defs/nullableString" },
+        "bootVersion": { "$ref": "#/$defs/nullableString" },
+        "endpoints": { "type": "array", "items": { "type": "string" } },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["mapping", "methods", "patterns", "handler"],
+            "properties": {
+              "mapping": { "type": "string" },
+              "methods": { "type": "array", "items": { "type": "string" } },
+              "patterns": { "type": "array", "items": { "type": "string" } },
+              "handler": { "type": "string" }
+            },
+            "unevaluatedProperties": false
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "testOutcome": {
+      "type": "object",
+      "required": ["status", "displayName", "legacyName", "throwable", "parallelConfigured", "container"],
+      "properties": {
+        "status": { "enum": ["SUCCESSFUL", "FAILED", "ABORTED", "SKIPPED"] },
+        "displayName": { "type": "string" },
+        "legacyName": { "type": "string" },
+        "throwable": { "$ref": "#/$defs/nullableString" },
+        "parallelConfigured": { "type": "boolean" },
+        "container": { "type": "boolean" }
+      },
+      "unevaluatedProperties": false
+    },
+    "depResolved": {
+      "type": "object",
+      "required": ["version", "scope"],
+      "properties": {
+        "version": { "type": "string" },
+        "scope": { "type": "string" },
+        "direct": { "type": "boolean" }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}

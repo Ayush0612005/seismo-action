@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:seismo:protocol:findings:v1",
+  "title": "seismo.findings/v1 (findings.json written by seismo compare)",
+  "description": "Lenient published schema; readers must accept fields and label, category or kind values they do not know. Values are redacted. id and evidence were added in step 1a, so they are optional here.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tool",
+    "verdict",
+    "exitCode",
+    "inconclusiveReason",
+    "counts",
+    "noise",
+    "coverage",
+    "findings"
+  ],
+  "properties": {
+    "schema": {
+      "const": "seismo.findings/v1"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "verdict": {
+      "type": "string"
+    },
+    "exitCode": {
+      "description": "0 no blocking findings, 1 blocking findings, 2 inconclusive",
+      "anyOf": [
+        {
+          "enum": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "type": "integer"
+        }
+      ]
+    },
+    "inconclusiveReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "inconclusive": {
+      "description": "Machine-readable reason when exitCode is 2, else null. Added in step 1c, so optional. Readers must accept codes they do not know.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "code",
+        "side",
+        "file",
+        "line",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "description": "protocol-newer: a side was written by a newer protocol version (upgrade seismo); record-corrupt: a record or manifest is not valid v1 data; record-truncated: the last line of observations.jsonl is cut off; build-failed; parallel-tests; no-exchanges",
+          "anyOf": [
+            {
+              "enum": [
+                "protocol-newer",
+                "record-corrupt",
+                "record-truncated",
+                "build-failed",
+                "parallel-tests",
+                "no-exchanges"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "side": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "A2",
+                "B"
+              ]
+            },
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          ]
+        },
+        "file": {
+          "description": "file name within the side's directory, or null",
+          "anyOf": [
+            {
+              "enum": [
+                "observations.jsonl",
+                "manifest.json"
+              ]
+            },
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "1-based line in file, or null"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "noise": {
+      "type": "object",
+      "required": [
+        "repeatRun",
+        "exchangesCompared",
+        "exchangesDiffering"
+      ],
+      "properties": {
+        "repeatRun": {
+          "type": "boolean"
+        },
+        "exchangesCompared": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exchangesDiffering": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "registeredEndpoints",
+        "exercisedEndpointsBaseline",
+        "exercisedEndpointsCandidate"
+      ],
+      "properties": {
+        "registeredEndpoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exercisedEndpointsBaseline": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exercisedEndpointsCandidate": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    }
+  },
+  "$defs": {
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "label",
+        "category",
+        "endpoint",
+        "testId",
+        "key",
+        "path",
+        "kind",
+        "before",
+        "after",
+        "note"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^f-[0-9a-f]{16}(-[0-9]+)?$",
+          "description": "stable across reruns: hash of label, category, endpoint, key, path and kind"
+        },
+        "label": {
+          "description": "Rule-based, never auto-accepted. Known values are listed; readers must accept values they do not know.",
+          "anyOf": [
+            {
+              "enum": [
+                "regression",
+                "breaking",
+                "changed",
+                "inconclusive"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "category": {
+          "anyOf": [
+            {
+              "enum": [
+                "test",
+                "test-class",
+                "status",
+                "header",
+                "content-type",
+                "body",
+                "call"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "endpoint": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "testId": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "key": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "path": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "added",
+                "removed",
+                "replaced",
+                "type",
+                "value",
+                "format",
+                "changed",
+                "failed",
+                "recovered"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "before": {
+          "description": "redacted, rendered for display"
+        },
+        "after": {
+          "description": "redacted, rendered for display"
+        },
+        "note": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "description": "One raw record the finding rests on. line locates it (seq is not unique within a side); record is the sha256 of the line without its terminator; run is the sha256 of that side's manifest.json bytes, or null when the side had no manifest.",
+      "required": [
+        "side",
+        "run",
+        "seq",
+        "record"
+      ],
+      "properties": {
+        "side": {
+          "description": "A, A2 or B",
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "A2",
+                "B"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "run": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "record": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

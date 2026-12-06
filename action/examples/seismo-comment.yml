@@ -1,0 +1,25 @@
+# .github/workflows/seismo-comment.yml in your repository: posts Seismo's one pull request comment and the
+# "Seismo verdict" check run. Runs after the "seismo" workflow, in your repository's context, and never checks out or
+# runs pull request code. Only this workflow can write to pull requests and checks.
+# It also runs when the seismo workflow failed, timed out or was cancelled, so the check always ends.
+name: seismo-comment
+
+on:
+  workflow_run:
+    workflows: [seismo]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  comment:
+    if: ${{ github.event.workflow_run.event == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # gate: auto (default) is on for Dependabot and Renovate pull requests. Make "Seismo verdict" a required
+      # check so automerge merges only upgrades with no counted finding (docs/install.md).
+      - uses: Ayush0612005/seismo-action/action/comment@main

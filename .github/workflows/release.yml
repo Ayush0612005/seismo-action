@@ -1,0 +1,90 @@
+# Release (step 2c′): builds seismo.jar and seismo-capture.jar on GitHub Actions (never on a laptop), records their
+# SHA-256 in action/release.json, commits that file, tags the commit vX.Y.Z, moves the major tag (vX) and publishes
+# a GitHub Release with both jars and SHA256SUMS. The Action at that tag downloads the jars and checks them against
+# action/release.json before running anything.
+# Meant for the public repository (D38); not run in this private repository yet.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, X.Y.Z
+        required: true
+      move-major:
+        description: Move the major tag (vX) to this release. Only for releases compatible with that major.
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Check the version
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version is X.Y.Z"; exit 1; }
+          ! git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" || { echo "::error::v$VERSION exists"; exit 1; }
+      - name: Build and test
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          # the modules have no parent pom, so every module is processed (trial release 5 Dec 2026: without
+          # processAllModules only the root pom changed and the build still made 0.1.0-SNAPSHOT jars)
+          mvn -B -ntp versions:set -DnewVersion="$VERSION" -DprocessAllModules=true -DgenerateBackupPoms=false
+          if git ls-files '*pom.xml' | xargs grep -n SNAPSHOT; then echo "::error::SNAPSHOT left in a pom"; exit 1; fi
+          # the CLI adds seismo-capture:<Main.VERSION> to the project under test, so both must match
+          sed -i -E "s/(String VERSION = \")[^\"]*\"/\1$VERSION\"/" seismo-cli/src/main/java/dev/seismo/cli/Main.java
+          grep -q "String VERSION = \"$VERSION\"" seismo-cli/src/main/java/dev/seismo/cli/Main.java
+          mvn -B -ntp -pl seismo-capture,seismo-cli -am verify
+          mkdir dist
+          cp seismo-cli/target/seismo.jar "dist/seismo-$VERSION.jar"
+          cp "seismo-capture/target/seismo-capture-$VERSION.jar" "dist/seismo-capture-$VERSION.jar"
+          (cd dist && sha256sum ./*.jar | sed 's| \./| |' > SHA256SUMS && cat SHA256SUMS)
+      - name: Record checksums, commit, tag
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          MOVE_MAJOR: ${{ inputs.move-major }}
+        run: |
+          cli=$(sha256sum "dist/seismo-$VERSION.jar" | cut -d' ' -f1)
+          cap=$(sha256sum "dist/seismo-capture-$VERSION.jar" | cut -d' ' -f1)
+          jq -n --arg v "$VERSION" --arg cli "$cli" --arg cap "$cap" \
+            '{version: $v, sha256: {seismo: $cli, "seismo-capture": $cap}}' > action/release.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add action/release.json seismo-cli/src/main/java/dev/seismo/cli/Main.java $(git ls-files '*pom.xml')
+          git commit -m "Release $VERSION: version and action/release.json"
+          git tag "v$VERSION"
+          git push origin HEAD "refs/tags/v$VERSION"
+          if [ "$MOVE_MAJOR" = "true" ]; then
+            major="v${VERSION%%.*}"
+            git tag -f "$major"
+            git push -f origin "refs/tags/$major"
+          fi
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "v$VERSION" --title "Seismo $VERSION" --notes "Checksums in SHA256SUMS and action/release.json." \
+            "dist/seismo-$VERSION.jar" "dist/seismo-capture-$VERSION.jar" dist/SHA256SUMS

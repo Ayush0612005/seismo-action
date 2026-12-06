@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:seismo:test:manifest-strict:v1",
+  "title": "Strict test-only variant of urn:seismo:protocol:manifest:v1",
+  "description": "What seismo run writes TODAY, exactly; see observation-v1.strict.schema.json.",
+  "type": "object",
+  "required": [
+    "protocol",
+    "tool",
+    "runner",
+    "label",
+    "commit",
+    "rev",
+    "startedAt",
+    "finishedAt",
+    "durationSeconds",
+    "testSeconds",
+    "capture",
+    "command",
+    "exitStatus",
+    "build",
+    "maven",
+    "java",
+    "os",
+    "image",
+    "springBoot",
+    "parallelTests",
+    "tests",
+    "exchanges",
+    "containerImages"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "seismo.observation/v1"
+    },
+    "tool": {
+      "type": "string",
+      "pattern": "^seismo "
+    },
+    "runner": {
+      "enum": [
+        "java-maven"
+      ]
+    },
+    "label": {
+      "enum": [
+        "A",
+        "A2",
+        "B",
+        "N"
+      ]
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "rev": {
+      "type": "string"
+    },
+    "startedAt": {
+      "type": "string"
+    },
+    "finishedAt": {
+      "type": "string"
+    },
+    "durationSeconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "testSeconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "capture": {
+      "type": "boolean"
+    },
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "prefixItems": [
+        {
+          "type": "string",
+          "pattern": "^[^/\\\\]+$",
+          "description": "the executable file name only, no local path"
+        }
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "exitStatus": {
+      "type": "integer"
+    },
+    "build": {
+      "enum": [
+        "ok",
+        "failed"
+      ]
+    },
+    "maven": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "java": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "os": {
+      "type": "string"
+    },
+    "image": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "springBoot": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "parallelTests": {
+      "type": "boolean"
+    },
+    "tests": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exchanges": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "containerImages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}
