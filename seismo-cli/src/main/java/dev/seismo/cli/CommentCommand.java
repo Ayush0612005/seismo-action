@@ -123,7 +123,7 @@ final class CommentCommand {
         return "";
     }
 
-    private static String footer(String runUrl) {
+    private static String footer(String runUrl, boolean python) {
         StringBuilder foot = new StringBuilder("\n");
         foot.append("Values are redacted. The full report (`report.html`), `report.md` and `findings.json` are ");
         if (runUrl != null) {
@@ -132,9 +132,14 @@ final class CommentCommand {
             // a local run (tester flow, 5 Dec 2026): there is no artifact, the files are next to comment.md
             foot.append("in the output folder, next to this file");
         }
-        foot.append(". Labels are rule-based; nothing is accepted automatically. To keep a baseline behavior, the ")
-                .append("report's \"Lock it in\" boxes give the test assertion, and the config rule that accepts the ")
-                .append("change instead.\n");
+        foot.append(". Labels are rule-based; nothing is accepted automatically.");
+        if (python) { // F10: no generated assertions for Python yet
+            foot.append(" To keep a baseline behavior, assert it in the pytest test that made the call; to accept the ")
+                    .append("change, the report gives the config rule.\n");
+        } else {
+            foot.append(" To keep a baseline behavior, the report's \"Lock it in\" boxes give the test assertion, ")
+                    .append("and the config rule that accepts the change instead.\n");
+        }
         return foot.toString();
     }
 
@@ -150,7 +155,7 @@ final class CommentCommand {
                     + "judged: " + inconclusiveText(inc) + "\n\n"
                     + (n > 0 ? n + " difference(s) recorded in this run are not listed here, because they cannot be "
                             + "judged while the comparison is inconclusive. They are in the report.\n" : "")
-                    + footer(runUrl);
+                    + footer(runUrl, LockIn.python(root));
         }
         List<Map<String, Object>> active = new ArrayList<>();
         Object list = root.get("findings");
@@ -216,7 +221,7 @@ final class CommentCommand {
         }
         head.append("| Label | Where | What | Baseline | Candidate | Seen |\n| --- | --- | --- | --- | --- | ---: |\n");
 
-        String foot = meanings(rows) + coverageLine(root) + footer(runUrl);
+        String foot = meanings(rows) + coverageLine(root) + footer(runUrl, LockIn.python(root));
 
         StringBuilder body = new StringBuilder();
         int shown = 0;

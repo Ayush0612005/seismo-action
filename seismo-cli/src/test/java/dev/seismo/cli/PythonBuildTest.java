@@ -134,5 +134,9 @@ class PythonBuildTest {
         assertFalse(LockIn.python(java));
         assertFalse(LockIn.python(Map.of()));
         assertEquals("", LockIn.section(py));
+        String comment = CommentCommand.render(new java.util.HashMap<>(Map.of("environment", py.get("environment"),
+                "inconclusive", Map.of("code", "build-failed", "side", "B"))), null, 10);
+        assertFalse(comment.contains("Lock it in"), comment);
+        assertTrue(comment.contains("pytest test"), comment);
     }
 }
