@@ -22,4 +22,4 @@ jobs:
     steps:
       # gate: auto (default) is on for Dependabot and Renovate pull requests. Make "Seismo verdict" a required
       # check so automerge merges only upgrades with no counted finding (docs/install.md).
-      - uses: Ayush0612005/seismo-action/action/comment@main
+      - uses: Ayush0612005/seismo-action/action/comment@v0

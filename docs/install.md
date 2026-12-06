@@ -4,6 +4,9 @@ Seismo runs your project's own tests on a pull request's base and head and repor
 This guide installs the GitHub Action (step 2c). Every claim below points to a row of
 [support-matrix.md](support-matrix.md); anything not listed there is not supported.
 
+> The Action is published at https: and used as
+> `Ayush0612005/seismo-action/action@v0` (releases are tagged `v0.x.y`; `v0` follows the latest 0.x release).
+
 ## 1. Check that your project fits (2 minutes)
 
 - Maven build with a `pom.xml` at the repository root. Gradle is not supported.
@@ -125,7 +128,7 @@ protection decides (`SECURITY.md`).
 4. **Set a coverage gate** in `seismo.yml`, so that an upgrade the tests barely exercise is never merged on its
    own:
 
-       - uses: Ayush0612005/seismo-action/action@main
+       - uses: Ayush0612005/seismo-action/action@v0
          with:
            min-coverage: 70
 
