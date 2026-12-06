@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com">
+<title>Add Seismo to a repository</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1f2328; --muted: #59636e; --bg: #fff; --card: #f6f8fa; --line: #d1d9e0;
+          --accent: #1f883d; --accent-fg: #fff; --done: #0969da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #e6edf3; --muted: #9198a1; --bg: #0d1117; --card: #161b22; --line: #3d444d; --accent: #238636; --done: #4493f8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  p.lead { color: var(--muted); margin: 0 0 28px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+          background: var(--bg); color: var(--fg); }
+  input:focus { outline: 2px solid var(--done); border-color: transparent; }
+  .hint { color: var(--muted); font-size: 14px; margin-top: 6px; min-height: 21px; }
+  .err { color: #d1242f; }
+  ol.steps { list-style: none; padding: 0; margin: 28px 0 0; counter-reset: s; }
+  ol.steps > li { counter-increment: s; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+                  padding: 16px 18px 16px 58px; margin-bottom: 12px; position: relative; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 18px; top: 16px; width: 26px; height: 26px;
+                          border-radius: 50%; background: var(--line); color: var(--fg); font-weight: 700;
+                          display: grid; place-items: center; font-size: 14px; }
+  ol.steps > li.done::before { content: "✓"; background: var(--done); color: #fff; }
+  .step-title { font-weight: 600; }
+  .step-text { color: var(--muted); font-size: 14px; margin: 2px 0 10px; }
+  a.btn { display: inline-block; background: var(--accent); color: var(--accent-fg); text-decoration: none;
+          font-weight: 600; padding: 8px 16px; border-radius: 8px; }
+  a.btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+  details { margin-top: 28px; color: var(--muted); font-size: 14px; }
+  details summary { cursor: pointer; }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto;
+        font-size: 13px; color: var(--fg); }
+  ul { padding-left: 20px; }
+  code { font-size: 90%; }
+  a { color: var(--done); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Add Seismo to a repository</h1>
+  <p class="lead">Seismo runs your own tests on a pull request's base and head and tells you which API responses
+    changed. Spring (Maven or Gradle) and FastAPI (pytest). About one minute, two commits, no account.</p>
+
+  <label for="repo">Your GitHub repository</label>
+  <input id="repo" placeholder="owner/name, or paste its URL" autocomplete="off" spellcheck="false">
+  <div class="hint" id="hint">You need write access to it.</div>
+
+  <ol class="steps">
+    <li id="s1">
+      <div class="step-title">Add the Seismo workflow</div>
+      <div class="step-text">Opens GitHub with <code>.github/workflows/seismo.yml</code> filled in. Click
+        <b>Commit changes</b>, and commit it directly to your default branch.</div>
+      <a class="btn" id="b1" aria-disabled="true" target="_blank" rel="noopener noreferrer">Add seismo.yml</a>
+    </li>
+    <li id="s2">
+      <div class="step-title">Add the comment workflow</div>
+      <div class="step-text">Posts the results as a comment and a "Seismo verdict" check. It must be on the default
+        branch too: GitHub runs it from there.</div>
+      <a class="btn" id="b2" aria-disabled="true" target="_blank" rel="noopener noreferrer">Add seismo-comment.yml</a>
+    </li>
+    <li id="s3">
+      <div class="step-title">Open a pull request</div>
+      <div class="step-text">A dependency upgrade is the best test. After a few minutes you get the check, and a
+        comment if any response changed. The full report is the <code>seismo-report</code> artifact of the run.</div>
+    </li>
+  </ol>
+
+  <details>
+    <summary>What your project needs</summary>
+    <ul>
+      <li><b>Java:</b> a Spring MVC app (Spring Boot 3.5 or 4) with a <code>pom.xml</code> or Gradle build at the root,
+        and tests using MockMvc or a real HTTP client.</li>
+      <li><b>Python (early):</b> a FastAPI app with <code>pyproject.toml</code> or <code>requirements.txt</code> at the
+        root, and pytest tests calling it through <code>TestClient</code>. Python 3.12 by default; a
+        <code>.python-version</code> file changes it.</li>
+      <li>Your tests run three times per pull request (base twice, head once). The job gets no secrets.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Why two files, and what they do</summary>
+    <p>The first runs your tests with a read-only token, so pull request code can never write to your repository.
+      The second runs only from your default branch, never runs pull request code, and is the only one allowed to
+      comment. Seismo has no server and sends no telemetry; everything runs in your own GitHub Actions.</p>
+    <pre id="y1"></pre>
+    <pre id="y2"></pre>
+  </details>
+  <details>
+    <summary>Problems?</summary>
+    <p>If GitHub shows a 404, you are not signed in or have no write access to that repository. Full guide:
+      <a href="https://github.com/Ayush0612005/seismo-action/blob/main/docs/install.md">install.md</a>.</p>
+  </details>
+</main>
+<script>
+const SEISMO = `name: seismo
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seismo-\${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  seismo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Ayush0612005/seismo-action/action@v0
+        with:
+          fail-on: regression
+          inconclusive: warn
+`;
+const COMMENT = `name: seismo-comment
+
+on:
+  workflow_run:
+    workflows: [seismo]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  comment:
+    if: \${{ github.event.workflow_run.event == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: Ayush0612005/seismo-action/action/comment@v0
+`;
+document.getElementById("y1").textContent = "# .github/workflows/seismo.yml\n" + SEISMO;
+document.getElementById("y2").textContent = "# .github/workflows/seismo-comment.yml\n" + COMMENT;
+
+const input = document.getElementById("repo");
+const hint = document.getElementById("hint");
+const b1 = document.getElementById("b1");
+const b2 = document.getElementById("b2");
+const NAME = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+let branch = null;
+let timer = null;
+
+function parse(v) {
+  v = v.trim().replace(/\.git$/, "").replace(/\/+$/, "");
+  const m = v.match(/github\.com[/:]([^/]+\/[^/?#]+)/);
+  if (m) v = m[1];
+  return NAME.test(v) ? v : null;
+}
+
+function link(repo, file, content) {
+  // GitHub's "create new file" page, prefilled; the user reviews and commits it themselves
+  return "https://github.com/" + repo + "/new/" + encodeURIComponent(branch || "main")
+    + "?filename=" + encodeURIComponent(".github/workflows/" + file)
+    + "&value=" + encodeURIComponent(content);
+}
+
+function set(repo) {
+  for (const [b, file, content] of [[b1, "seismo.yml", SEISMO], [b2, "seismo-comment.yml", COMMENT]]) {
+    if (repo) { b.href = link(repo, file, content); b.setAttribute("aria-disabled", "false"); }
+    else { b.removeAttribute("href"); b.setAttribute("aria-disabled", "true"); }
+  }
+}
+
+async function lookup(repo) {
+  // public repositories: ask GitHub for the default branch; private ones (or rate limits) fall back to main
+  try {
+    const r = await fetch("https://api.github.com/repos/" + repo, { headers: { Accept: "application/vnd.github+json" } });
+    if (r.ok) {
+      const j = await r.json();
+      branch = j.default_branch || "main";
+      hint.className = "hint";
+      hint.textContent = "Found " + j.full_name + " (default branch: " + branch + ").";
+    } else {
+      branch = "main";
+      hint.className = "hint";
+      hint.textContent = "Private or not found from here; assuming the default branch is main.";
+    }
+  } catch (e) {
+    branch = "main";
+  }
+  if (parse(input.value) === repo) set(repo);
+}
+
+input.addEventListener("input", () => {
+  const repo = parse(input.value);
+  clearTimeout(timer);
+  if (!input.value.trim()) { hint.className = "hint"; hint.textContent = "You need write access to it."; set(null); return; }
+  if (!repo) { hint.className = "hint err"; hint.textContent = "Use owner/name, for example octocat/my-api."; set(null); return; }
+  branch = null;
+  set(repo);
+  hint.className = "hint";
+  hint.textContent = "Checking…";
+  timer = setTimeout(() => lookup(repo), 400);
+});
+
+for (const [b, li] of [[b1, "s1"], [b2, "s2"]]) {
+  b.addEventListener("click", () => document.getElementById(li).classList.add("done"));
+}
+
+const pre = new URLSearchParams(location.search).get("repo");
+if (pre) { input.value = pre; input.dispatchEvent(new Event("input")); }
+</script>
+</body>
+</html>
