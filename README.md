@@ -21,6 +21,9 @@ It is for Spring MVC apps built with Maven or Gradle, and it is most useful on d
   into the test that made the call, or the `.seismo.yml` rule that accepts the change. `seismo tests --snapshot`
   writes plain JUnit snapshot tests of everything the baseline returned, to keep in your repository.
 
+> **Quick setup:** https: adds both workflow
+> files to your repository from one page (two commits, about a minute).
+
 > **Status (5 Dec 2026): early testing.** It works end to end on real apps (below), but it has not been used by
 > anyone outside the project yet. Exactly what is tested: [docs/support-matrix.md](docs/support-matrix.md).
 

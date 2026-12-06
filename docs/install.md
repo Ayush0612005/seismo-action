@@ -40,6 +40,9 @@ its files under `seismo-doctor/`. It runs your project's tests, so run it only o
 
 ## 2. Add the two workflow files (3 minutes)
 
+Quickest: the https: opens GitHub with each file already
+filled in; you commit them. Or by hand:
+
 Copy them unchanged from the Seismo repository:
 
 | File in your repository | Copy of | What it does |
