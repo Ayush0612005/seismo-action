@@ -223,12 +223,13 @@
           "$ref": "#/$defs/nullableString"
         },
         "transport": {
-          "description": "mock or server",
+          "description": "mock or server; asgi for a Python ASGI app called in-process (F10)",
           "anyOf": [
             {
               "enum": [
                 "mock",
-                "server"
+                "server",
+                "asgi"
               ]
             },
             {
@@ -243,12 +244,13 @@
           "$ref": "#/$defs/nullableString"
         },
         "capture": {
-          "description": "filter or mockmvc; added after the first artifacts, so optional",
+          "description": "filter or mockmvc; pytest for the Python plugin (F10); added after the first artifacts, so optional",
           "anyOf": [
             {
               "enum": [
                 "filter",
-                "mockmvc"
+                "mockmvc",
+                "pytest"
               ]
             },
             {
@@ -300,6 +302,10 @@
         },
         "bootVersion": {
           "$ref": "#/$defs/nullableString"
+        },
+        "framework": {
+          "description": "F10 (6 Dec 2026): the web framework and version of a Python app (for example fastapi 0.115.6); absent for Spring. Optional.",
+          "type": "string"
         },
         "endpoints": {
           "type": "array",

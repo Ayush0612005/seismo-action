@@ -35,12 +35,13 @@
       "type": "string"
     },
     "runner": {
-      "description": "java-maven, or java-gradle (F8, 6 Dec 2026)",
+      "description": "java-maven, java-gradle (F8, 6 Dec 2026) or python-pytest (F10, 6 Dec 2026)",
       "anyOf": [
         {
           "enum": [
             "java-maven",
-            "java-gradle"
+            "java-gradle",
+            "python-pytest"
           ]
         },
         {
@@ -115,6 +116,13 @@
     },
     "maven": {
       "description": "The first line of mvn -v; null for a Gradle build (F8).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "python": {
+      "description": "F10 (6 Dec 2026): the Python version line (for example Python 3.12.8) of a Python project. Optional.",
       "type": [
         "string",
         "null"

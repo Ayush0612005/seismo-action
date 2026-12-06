@@ -73,8 +73,8 @@ class PreflightTest {
                 "commit.gpgsign=false", "commit", "-q", "-m", "x");
         String m = usage("diff", "--repo", repo.toString(), "--base", "HEAD", "--head", "HEAD", "--out",
                 tmp.resolve("out").toString());
-        assertTrue(m.startsWith("no pom.xml, build.gradle(.kts) or settings.gradle(.kts) at the repository root on "),
-                m);
+        assertTrue(m.startsWith("no pom.xml, build.gradle(.kts), settings.gradle(.kts), pyproject.toml, "
+                + "requirements.txt or setup.py at the repository root on "), m);
         assertFalse(Files.exists(tmp.resolve("out")), "nothing was built or written");
     }
 

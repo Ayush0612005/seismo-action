@@ -25,7 +25,9 @@ built, or out of scope.
 | Gradle (F8, 6 Dec 2026): wrapper or `--gradle`, init script, no edits to the build | Tested on 1 app: spring-petclinic-kotlin, Gradle 8.11, 9.3.1, 9.8.0 and 9.9.2, 3 pairs judged on Actions (run 47642358353). Multi-module Gradle and Android not tested | `GradleBuildTest`, f8.md |
 | Kotlin | Tested on 1 app (spring-petclinic-kotlin, MockMvc tests, Gradle Kotlin DSL) | f8.md |
 | Other JVM languages | Not tested | |
-| Non-JVM ecosystems | Not supported | |
+| Python (F10, 6 Dec 2026): FastAPI + pytest, `TestClient` / `ASGITransport`, a venv per side | Sample only: `demo/fastapi-notes` (FastAPI 0.110.3 → 0.115.6 upgrade and a feature pull request), on Actions with Python 3.12 (runs 47646668711, 47647032603). No outside project yet | `PythonBuildTest`, f10.md |
+| Flask, Django, other Python frameworks | Not supported | |
+| Other non-JVM ecosystems | Not supported | |
 
 ## How tests reach the app
 

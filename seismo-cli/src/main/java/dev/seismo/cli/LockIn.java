@@ -292,9 +292,27 @@ final class LockIn {
                 + Json.str(f, "id") + "\n    reason: \"<why this change is expected>\"\n    expires: " + expires + "\n";
     }
 
+    /**
+     * F10: whether the findings come from a Python project (either side's environment names Python). The lock-in
+     * assertions, the test skeletons and the snapshot tests are Java (MockMvc) code, so they are not offered there.
+     */
+    static boolean python(Map<String, Object> root) {
+        Map<String, Object> env = root == null ? null : Json.object(root.get("environment"));
+        if (env == null) {
+            return false;
+        }
+        for (String side : List.of("A", "B")) {
+            Map<String, Object> s = Json.object(env.get(side));
+            if (s != null && s.get("python") != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The "Lock it in" section of report.md: empty when no finding can be pinned. */
     static String section(Map<String, Object> root) {
-        if (root == null) {
+        if (root == null || python(root)) {
             return "";
         }
         String md = markdown(root, List.of());

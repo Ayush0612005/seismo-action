@@ -757,6 +757,13 @@
           "type": "string",
           "pattern": "^Gradle [0-9]"
         },
+        "python": {
+          "type": "string",
+          "pattern": "^Python [0-9]"
+        },
+        "framework": {
+          "type": "string"
+        },
         "os": {
           "type": [
             "string",

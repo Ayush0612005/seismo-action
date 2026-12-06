@@ -8,7 +8,9 @@ those tests received, and tells you what changed: fields that disappeared, types
 status codes, missing headers, tests that started failing. It does this on every pull request, as a GitHub Action,
 with no change to your code.
 
-It is for Spring MVC apps built with Maven, and it is most useful on dependency upgrades and refactors:
+It is for Spring MVC apps built with Maven or Gradle, and it is most useful on dependency upgrades and refactors.
+**New in 0.3.0 (early): FastAPI apps tested with pytest** (see [Python](#python-fastapi-early)).
+
 
 - **A quiet check.** One "Seismo verdict" check per pull request; a comment only when a response changed. An
   upgrade that changed nothing gets a green check that says so ("No response changes in 78 of 93 endpoints called
@@ -120,9 +122,21 @@ many endpoints they called. Set `min-coverage` so that an upgrade the tests bare
 JUnit statements in your own tests, and `seismo tests --snapshot` turns the last baseline into plain JUnit
 snapshot tests that run without Seismo.
 
+## Python (FastAPI, early)
+
+Since 0.3.0 the same Action works on a Python repository with a `pyproject.toml`, `requirements.txt` or `setup.py`
+at the root. Each side gets its own virtual environment with the project's dependencies, then the project's pytest
+suite runs with a small Seismo plugin that records every call made through FastAPI/Starlette's `TestClient` or
+HTTPX's `ASGITransport`. Upgrades are named from the installed packages ("FastAPI 0.110.3 → 0.115.6").
+
+Tested on our own demo app only (`demo/fastapi-notes`, on Actions); not yet on outside projects. Not observed: tests
+that call a running server over the network. Not built yet: Flask and Django, and Python forms of the lock-in
+assertions and `seismo tests`.
+
 ## Limits
 
 - Maven or Gradle (Gradle tested on one Kotlin app); Spring MVC only (no WebFlux); GitHub-hosted Ubuntu runners.
+- Python: FastAPI with pytest, tested on one demo app only.
 - Only what your tests exercise over HTTP. `MockMvcBuilders.standaloneSetup(...)` tests are not observed. Outbound
   HTTP calls, database queries and messaging are not observed. Request bodies are captured but not compared.
 - Three test runs per pull request: expect about three times your test time, or one time with a cached baseline.

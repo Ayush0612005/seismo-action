@@ -145,10 +145,12 @@ final class ExplainCommand {
         }
         sb.append("\nHow sure\n  ").append(confidence(root, f)).append('\n');
         sb.append("\nWays out\n  1. Fix it: ").append(r.fix()).append('\n');
-        LockIn.Assertion lock = "inconclusive".equals(label) ? null : LockIn.of(f);
+        LockIn.Assertion lock = "inconclusive".equals(label) || LockIn.python(root) ? null : LockIn.of(f);
         if (lock != null) {
             sb.append("  2. Lock the base behavior in: add to the test, after mockMvc.perform(...):\n       ")
                     .append(lock.code().replace("\n", "\n       ")).append('\n');
+        } else if (LockIn.python(root)) {
+            sb.append("  2. Lock it in: add an assertion on this field to the pytest test that made the call.\n");
         } else {
             sb.append("  2. Lock it in: no assertion can be generated for this kind; `seismo tests` covers the "
                     + "body, status and header kinds.\n");

@@ -40,7 +40,8 @@
     "runner": {
       "enum": [
         "java-maven",
-        "java-gradle"
+        "java-gradle",
+        "python-pytest"
       ]
     },
     "label": {
@@ -107,6 +108,10 @@
     "gradle": {
       "type": "string",
       "pattern": "^Gradle [0-9]"
+    },
+    "python": {
+      "type": "string",
+      "pattern": "^Python [0-9]"
     },
     "java": {
       "type": [

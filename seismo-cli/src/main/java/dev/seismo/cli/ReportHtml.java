@@ -217,7 +217,19 @@ final class ReportHtml {
 
     // ------------------------------------------------------------------ page
 
+    /** F10: set while a Python project's report renders; its findings get no Java (MockMvc) lock-in snippet. */
+    private static final ThreadLocal<Boolean> PYTHON = ThreadLocal.withInitial(() -> false);
+
     static String render(Map<String, Object> root) {
+        PYTHON.set(LockIn.python(root));
+        try {
+            return renderPage(root);
+        } finally {
+            PYTHON.remove();
+        }
+    }
+
+    private static String renderPage(Map<String, Object> root) {
         StringBuilder h = new StringBuilder(64 * 1024);
         h.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
                 .append("<meta http-equiv=\"Content-Security-Policy\" content=\"").append(CSP).append("\">\n")
@@ -706,7 +718,7 @@ final class ReportHtml {
 
     private static final String[][] ENV_ROWS = {
         {"commit", "Commit"}, {"springBoot", "Spring Boot"}, {"java", "Java"}, {"maven", "Maven"}, {"gradle", "Gradle"},
-        {"os", "OS"},
+        {"python", "Python"}, {"framework", "Framework"}, {"os", "OS"},
         {"runnerImage", "Runner image"}, {"containerImages", "Container images"}, {"build", "Build"},
         {"tests", "Tests (passed / total)"}, {"testClassesFailed", "Test classes that failed as a whole"},
         {"exchanges", "HTTP exchanges captured"}, {"endpointsExercised", "Endpoints exercised / registered"},
@@ -731,9 +743,15 @@ final class ReportHtml {
         }
         h.append("</tr>\n");
         for (String[] row : ENV_ROWS) {
-            if (row[0].equals("gradle") && sides.stream().allMatch(s -> Json.object(env.get(s)) == null
-                    || Json.object(env.get(s)).get("gradle") == null)) {
-                continue; // F8: the row only for Gradle builds
+            boolean optional = row[0].equals("gradle") || row[0].equals("python") || row[0].equals("framework");
+            if (optional && sides.stream().allMatch(s -> Json.object(env.get(s)) == null
+                    || Json.object(env.get(s)).get(row[0]) == null)) {
+                continue; // F8, F10: rows only for Gradle builds and Python projects
+            }
+            boolean python = sides.stream().anyMatch(s -> Json.object(env.get(s)) != null
+                    && Json.object(env.get(s)).get("python") != null);
+            if (python && (row[0].equals("java") || row[0].equals("maven") || row[0].equals("springBoot"))) {
+                continue; // F10: Java rows mean nothing for a Python project
             }
             h.append("<tr><th>").append(esc(row[1])).append("</th>");
             for (String s : sides) {
@@ -918,7 +936,7 @@ final class ReportHtml {
 
     /** F2: the assertion that pins the baseline (add it to the test) and the rule that accepts the change. */
     private static void lockIn(StringBuilder h, Map<String, Object> f, boolean folded) {
-        LockIn.Assertion a = LockIn.of(f);
+        LockIn.Assertion a = PYTHON.get() ? null : LockIn.of(f);
         if (a == null && f.get("id") == null) {
             return;
         }

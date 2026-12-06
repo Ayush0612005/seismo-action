@@ -31,6 +31,10 @@ final class TestsCommand {
         if (root == null || !ReportCommand.FINDINGS_V1.equals(root.get("schema"))) {
             throw new Args.UsageException(file + ": not " + ReportCommand.FINDINGS_V1);
         }
+        if (LockIn.python(root)) { // F10: everything this command writes is Java (JUnit, MockMvc)
+            throw new Args.UsageException("seismo tests writes Java tests (JUnit and MockMvc); it does not support "
+                    + "Python projects yet. The findings and report.html list the changed responses.");
+        }
         if (a.flag("snapshot")) { // B (D40): standalone JUnit snapshot tests from the baseline's raw observations
             String pkg = a.get("package", null);
             if (pkg != null && !pkg.matches("[a-zA-Z_][\\w]*(\\.[a-zA-Z_][\\w]*)*")) {

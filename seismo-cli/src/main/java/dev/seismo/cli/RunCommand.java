@@ -40,13 +40,20 @@ final class RunCommand {
     /**
      * @param mavenArgs extra build arguments, for Maven or Gradle (F8)
      * @param gradle    the Gradle command when the project has no wrapper ({@code gradlew} is used when it does)
+     * @param python    the Python that creates each side's virtual environment (F10)
      */
     record Options(Path repo, String rev, String label, Path out, String mvn, String goal, List<String> mavenArgs,
-            String javaHome, boolean keepCheckout, boolean capture, String gradle) {
+            String javaHome, boolean keepCheckout, boolean capture, String gradle, String python) {
 
         Options(Path repo, String rev, String label, Path out, String mvn, String goal, List<String> mavenArgs,
                 String javaHome, boolean keepCheckout, boolean capture) {
             this(repo, rev, label, out, mvn, goal, mavenArgs, javaHome, keepCheckout, capture, "gradle");
+        }
+
+        Options(Path repo, String rev, String label, Path out, String mvn, String goal, List<String> mavenArgs,
+                String javaHome, boolean keepCheckout, boolean capture, String gradle) {
+            this(repo, rev, label, out, mvn, goal, mavenArgs, javaHome, keepCheckout, capture, gradle,
+                    Proc.windows() ? "python" : "python3");
         }
     }
 
@@ -72,7 +79,8 @@ final class RunCommand {
         return new Options(repo, rev, label, out, a.get("mvn", Proc.windows() ? "mvn.cmd" : "mvn"),
                 a.get("goal", "test"), extra.isEmpty() || extra.equals("true") ? List.of()
                         : Arrays.asList(extra.split("\\s+")),
-                javaHome, a.flag("keep-checkout"), capture, a.get("gradle", Proc.windows() ? "gradle.bat" : "gradle"));
+                javaHome, a.flag("keep-checkout"), capture, a.get("gradle", Proc.windows() ? "gradle.bat" : "gradle"),
+                a.get("python", Proc.windows() ? "python" : "python3"));
     }
 
     /** @return 0 when the build ran, 2 when it failed (the side is inconclusive) */
@@ -114,7 +122,59 @@ final class RunCommand {
         String mvnVersion;
         Duration testTime;
         try {
-          if (build == Build.GRADLE) {
+          if (build == Build.PYTHON) {
+            // F10 (D42): a virtual environment per side, the project installed into it, then its own pytest run
+            String python = o.python();
+            try {
+                mvnVersion = Proc.output(work, env, python, "--version");
+            } catch (IOException e) {
+                if (String.valueOf(e.getMessage()).startsWith("Cannot run program")) {
+                    throw new Args.UsageException("Python not found: '" + python + "' could not be started (put "
+                            + "Python 3.9 or newer on the PATH, or pass --python <path to python>)");
+                }
+                throw e;
+            }
+            Path tools = o.out().resolve(".work").resolve("seismo-python");
+            writePythonTools(tools);
+            Path venv = o.out().resolve(".work").resolve("venv-" + o.label());
+            FileUtil.deleteTree(venv);
+            int setup = Proc.run(work, log, env, List.of(python, "-m", "venv", venv.toString()));
+            String vpy = venvPython(venv).toString();
+            env.put("PIP_DISABLE_PIP_VERSION_CHECK", "1");
+            env.put("PYTHONDONTWRITEBYTECODE", "1");
+            if (setup == 0) {
+                Proc.run(work, log, env, List.of(vpy, "-m", "pip", "install", "-q", "--upgrade", "pip"));
+                for (List<String> cmd : pythonInstall(work, vpy, tools)) {
+                    setup = Proc.run(work, log, env, cmd);
+                    if (setup != 0) {
+                        break;
+                    }
+                }
+            }
+            if (setup == 0 && Proc.run(work, log, env, List.of(vpy, "-c", "import pytest")) != 0) {
+                setup = Proc.run(work, log, env, List.of(vpy, "-m", "pip", "install", "-q", "pytest"));
+            }
+            Path deps = side.resolve("dependencies.txt");
+            Path direct = side.resolve("dependencies-direct.txt");
+            Files.deleteIfExists(deps);
+            Files.deleteIfExists(direct);
+            if (setup == 0) {
+                Proc.run(work, log, env, List.of(vpy, tools.resolve("seismo_deps.py").toString(), deps.toString(),
+                        direct.toString(), work.toString()));
+            }
+            List<String> pytest = new ArrayList<>(List.of(vpy, "-m", "pytest", "-p", "no:cacheprovider"));
+            if (o.capture()) {
+                env.put("SEISMO_CAPTURE_DIR", raw.toString());
+                env.put("PYTHONPATH", tools + java.io.File.pathSeparator
+                        + System.getenv().getOrDefault("PYTHONPATH", ""));
+                pytest.addAll(List.of("-p", "seismo_pytest"));
+            }
+            testCmd = Proc.concat(pytest, o.mavenArgs());
+            Instant testStarted = Instant.now();
+            exit = setup != 0 ? setup : pytestExit(Proc.run(work, log, env, testCmd));
+            testTime = Duration.between(testStarted, Instant.now());
+            FileUtil.deleteTree(venv);
+          } else if (build == Build.GRADLE) {
             String gradle = gradleCommand(work, o.gradle());
             try {
                 mvnVersion = Proc.output(work, env, gradle, "--version", "--no-daemon");
@@ -291,8 +351,11 @@ final class RunCommand {
         if (build == Build.GRADLE) { // F8: "Gradle 8.14.3"; the JVM line is "Launcher JVM: 21.0.9 (...)"
             man.put("gradle", firstLine(mvnVersion, "Gradle "));
         }
+        if (build == Build.PYTHON) { // F10: "Python 3.12.8"
+            man.put("python", firstLine(mvnVersion, "Python "));
+        }
         String java = build == Build.MAVEN ? firstLine(mvnVersion, "Java version")
-                : gradleJava(firstLine(mvnVersion, "Launcher JVM:"));
+                : build == Build.GRADLE ? gradleJava(firstLine(mvnVersion, "Launcher JVM:")) : null;
         // drop ", runtime: <install path>": no local paths in artifacts
         man.put("java", java == null ? null : java.replaceFirst(",\\s*runtime:.*$", ""));
         man.put("os", System.getProperty("os.name") + " " + System.getProperty("os.version"));
@@ -369,6 +432,82 @@ final class RunCommand {
             }
             Files.write(to, in.readAllBytes());
         }
+    }
+
+    /** The pytest plugin and the dependency lister, bundled in the jar (F10). */
+    static void writePythonTools(Path dir) throws IOException {
+        Files.createDirectories(dir);
+        for (String f : List.of("seismo_pytest.py", "seismo_deps.py")) {
+            try (var in = RunCommand.class.getResourceAsStream("python/" + f)) {
+                if (in == null) {
+                    throw new IllegalStateException(f + " missing from the jar");
+                }
+                Files.write(dir.resolve(f), in.readAllBytes());
+            }
+        }
+    }
+
+    static Path venvPython(Path venv) {
+        return Proc.windows() ? venv.resolve("Scripts").resolve("python.exe") : venv.resolve("bin").resolve("python");
+    }
+
+    private static final java.util.regex.Pattern GROUP = java.util.regex.Pattern.compile(
+            "(?m)^\\s*([A-Za-z0-9][A-Za-z0-9_-]*)\\s*=\\s*\\[");
+
+    /**
+     * How the project is installed into the side's environment, from the files at its root: every
+     * {@code requirements*.txt} ({@code requirements.txt} first), the project itself when it is a package
+     * ({@code pip install -e .} with the common test extras), and the PEP 735 dependency groups of
+     * {@code pyproject.toml} (as uv projects declare their test tools). Poetry's own groups are not read.
+     */
+    static List<List<String>> pythonInstall(Path work, String vpy) throws IOException {
+        return pythonInstall(work, vpy, null);
+    }
+
+    /** {@code tools}: where seismo_deps.py is (it installs the declared dependencies of a project without a build). */
+    static List<List<String>> pythonInstall(Path work, String vpy, Path tools) throws IOException {
+        List<List<String>> cmds = new ArrayList<>();
+        List<Path> reqs = new ArrayList<>();
+        try (var files = Files.list(work)) {
+            files.filter(p -> p.getFileName().toString().matches("requirements[\\w.-]*\\.txt")).sorted((x, y) -> {
+                boolean xa = x.getFileName().toString().equals("requirements.txt");
+                boolean ya = y.getFileName().toString().equals("requirements.txt");
+                return xa == ya ? x.compareTo(y) : xa ? -1 : 1;
+            }).forEach(reqs::add);
+        }
+        for (Path r : reqs) {
+            cmds.add(List.of(vpy, "-m", "pip", "install", "-q", "-r", r.getFileName().toString()));
+        }
+        Path pyproject = work.resolve("pyproject.toml");
+        String toml = Files.isRegularFile(pyproject) ? Files.readString(pyproject, StandardCharsets.UTF_8) : "";
+        boolean pkg = Files.isRegularFile(work.resolve("setup.py")) || Files.isRegularFile(work.resolve("setup.cfg"))
+                || toml.contains("[build-system]") || toml.contains("[tool.poetry]");
+        if (pkg) {
+            cmds.add(List.of(vpy, "-m", "pip", "install", "-q", "-e", ".[test,tests,testing,dev]"));
+        } else if (toml.contains("[project]")) {
+            // a uv-style application: [project] dependencies without a build system; the project is not a package,
+            // so its declared dependencies are installed and its code is used from the checkout
+            String script = tools == null ? "seismo_deps.py" : tools.resolve("seismo_deps.py").toString();
+            cmds.add(List.of(vpy, script, "--install-declared", "."));
+        }
+        int at = toml.indexOf("[dependency-groups]");
+        if (at >= 0) {
+            int end = toml.indexOf("\n[", at + 1);
+            java.util.regex.Matcher m = GROUP.matcher(toml.substring(at, end < 0 ? toml.length() : end));
+            while (m.find()) {
+                cmds.add(List.of(vpy, "-m", "pip", "install", "-q", "--group", m.group(1)));
+            }
+        }
+        return cmds;
+    }
+
+    /**
+     * pytest's exit code as a build result: 0 all passed, 1 some tests failed (like {@code
+     * maven.test.failure.ignore}: a failed test is a finding, not a failed build), 5 no tests collected (the side has
+     * nothing to compare, which the comparison reports). 2–4 (interrupted, internal error, usage error) fail the build.
+     */
+    static int pytestExit(int code) {
+        return code == 1 || code == 5 ? 0 : code;
     }
 
     private static final java.util.regex.Pattern GRADLE_JVM = java.util.regex.Pattern.compile(

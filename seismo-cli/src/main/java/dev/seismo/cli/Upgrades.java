@@ -87,6 +87,15 @@ final class Upgrades {
             Map.entry("org.hibernate.orm", "Hibernate ORM"),
             Map.entry("org.springdoc", "springdoc-openapi"));
 
+    /** F10: Python distributions (group {@code pypi}) are named one by one, by their usual spelling. */
+    static final String PYPI = "pypi";
+    private static final Map<String, String> PYTHON_NAMES = Map.ofEntries(
+            Map.entry("fastapi", "FastAPI"), Map.entry("starlette", "Starlette"), Map.entry("pydantic", "Pydantic"),
+            Map.entry("pydantic-core", "pydantic-core"), Map.entry("sqlalchemy", "SQLAlchemy"),
+            Map.entry("django", "Django"), Map.entry("djangorestframework", "Django REST framework"),
+            Map.entry("flask", "Flask"), Map.entry("werkzeug", "Werkzeug"), Map.entry("httpx", "HTTPX"),
+            Map.entry("uvicorn", "Uvicorn"));
+
     private Upgrades() {
     }
 
@@ -133,6 +142,13 @@ final class Upgrades {
         }
         for (Map.Entry<String, List<Change>> e : byGroup.entrySet()) {
             List<Change> g = e.getValue();
+            if (e.getKey().equals(PYPI)) {
+                for (Change c : g) {
+                    out.add(new Upgrade(PYTHON_NAMES.getOrDefault(c.artifactId(), c.artifactId()), version(c.from()),
+                            version(c.to()), 1));
+                }
+                continue;
+            }
             boolean same = g.stream().allMatch(c -> version(c.from()).equals(version(g.get(0).from()))
                     && version(c.to()).equals(version(g.get(0).to())));
             if (same) {

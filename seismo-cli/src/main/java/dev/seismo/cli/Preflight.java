@@ -50,6 +50,9 @@ final class Preflight {
     /** Build files at the repository root that make a Gradle build (F8), Kotlin DSL included. */
     static final java.util.List<String> GRADLE_FILES = java.util.List.of("settings.gradle.kts", "settings.gradle",
             "build.gradle.kts", "build.gradle");
+    /** F10 (D42): a Python project, tested with pytest. */
+    static final java.util.List<String> PYTHON_FILES = java.util.List.of("pyproject.toml", "requirements.txt",
+            "setup.py", "setup.cfg");
 
     /**
      * The build of {@code commit}: Maven with a root {@code pom.xml} (preferred when both exist, as before F8),
@@ -64,8 +67,14 @@ final class Preflight {
                 return Build.GRADLE;
             }
         }
-        throw new Args.UsageException("no pom.xml, build.gradle(.kts) or settings.gradle(.kts) at the repository "
-                + "root on " + shortSha(commit) + " (Seismo supports Maven and Gradle builds)");
+        for (String f : PYTHON_FILES) {
+            if (exists(repo, commit, f)) {
+                return Build.PYTHON;
+            }
+        }
+        throw new Args.UsageException("no pom.xml, build.gradle(.kts), settings.gradle(.kts), pyproject.toml, "
+                + "requirements.txt or setup.py at the repository root on " + shortSha(commit)
+                + " (Seismo supports Maven, Gradle and Python projects)");
     }
 
     /** The build check alone (diff and warm, before anything runs). */

@@ -50,6 +50,11 @@ inputs:
   upload-raw:
     description: Also upload the raw observations (unredacted). "true" or "false".
     default: "false"
+  python-version:
+    description: >-
+      Python projects (F10): the Python version for both sides. Empty = the merge base's .python-version file, else
+      3.12.
+    default: ""
   docker-min-api:
     description: >-
       Lower the Docker daemon's minimum API version (e.g. 1.32) for Testcontainers before 1.21.4. Empty = runner
@@ -71,6 +76,7 @@ runs:
         MIN_COVERAGE: ${{ inputs.min-coverage }}
         UPLOAD_RAW: ${{ inputs.upload-raw }}
         MIN_API: ${{ inputs.docker-min-api }}
+        PYTHON_VERSION: ${{ inputs.python-version }}
         CACHE_BASELINE: ${{ inputs.cache-baseline }}
         MODE: ${{ inputs.mode }}
         EVENT: ${{ github.event_name }}
@@ -90,9 +96,14 @@ runs:
         else
           [ "$EVENT" = "pull_request" ] || fail "runs on pull_request events only (got $EVENT)"
         fi
-        # Maven (root pom.xml) or Gradle (root settings or build script, Groovy or Kotlin DSL; F8)
-        [ -f pom.xml ] || [ -f build.gradle ] || [ -f build.gradle.kts ] || [ -f settings.gradle ] \
-          || [ -f settings.gradle.kts ] || fail "no pom.xml or Gradle build script at the repository root"
+        # Maven (root pom.xml), Gradle (root settings or build script, Groovy or Kotlin DSL; F8) or Python (F10)
+        python=false
+        if ! { [ -f pom.xml ] || [ -f build.gradle ] || [ -f build.gradle.kts ] || [ -f settings.gradle ] \
+          || [ -f settings.gradle.kts ]; }; then
+          [ -f pyproject.toml ] || [ -f requirements.txt ] || [ -f setup.py ] || [ -f setup.cfg ] \
+            || fail "no pom.xml, Gradle build script, pyproject.toml, requirements.txt or setup.py at the repository root"
+          python=true
+        fi
         # each side's JDK: the input, else that commit's own build file, else 21 (the same JDK on both sides for an
         # ordinary pull request; base vs head JDK when the pull request changes it). Maven: java.version or
         # maven.compiler.release. Gradle: JavaLanguageVersion.of(N), jvmToolchain(N) or JavaVersion.VERSION_N.
@@ -115,6 +126,15 @@ runs:
         echo "base-jdk=$BASE_JDK" >> "$GITHUB_OUTPUT"
         echo "head-jdk=$HEAD_JDK" >> "$GITHUB_OUTPUT"
         echo "merge-base=$merge_base" >> "$GITHUB_OUTPUT"
+        if [ "$python" = "true" ]; then
+          [ -n "$PYTHON_VERSION" ] || PYTHON_VERSION=$(git show "$merge_base:.python-version" 2>/dev/null \
+            | grep -oE '^[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)
+          [ -n "$PYTHON_VERSION" ] || PYTHON_VERSION=3.12
+          [[ "$PYTHON_VERSION" =~ ^3\.[0-9]+(\.[0-9]+)?$ ]] || fail "python-version looks like 3.12"
+          echo "Python: $PYTHON_VERSION"
+        fi
+        echo "python=$python" >> "$GITHUB_OUTPUT"
+        echo "python-version=$PYTHON_VERSION" >> "$GITHUB_OUTPUT"
         [[ "$REPEAT" =~ ^(true|false)$ ]] || fail "repeat is true or false"
         [[ "$FAIL_ON" =~ ^(regression|breaking|none)$ ]] || fail "fail-on is regression, breaking or none"
         [[ "$INCONCLUSIVE" =~ ^(warn|fail)$ ]] || fail "inconclusive is warn or fail"
@@ -130,6 +150,11 @@ runs:
           ${{ steps.inputs.outputs.base-jdk }}
           ${{ steps.inputs.outputs.head-jdk }}
           21
+
+    - uses: actions/setup-python@v6
+      if: ${{ steps.inputs.outputs.python == 'true' }}
+      with:
+        python-version: ${{ steps.inputs.outputs.python-version }}
 
     - name: Docker daemon minimum API version
       if: ${{ inputs.docker-min-api != '' }}

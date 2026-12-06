@@ -661,6 +661,20 @@
             "null"
           ]
         },
+        "python": {
+          "description": "F10 (6 Dec 2026): the Python version line of a Python project; absent for Java. Optional.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "framework": {
+          "description": "F10 (6 Dec 2026): the web framework and version of a Python project (for example FastAPI 0.115.6). Optional.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "gradle": {
           "description": "F8 (6 Dec 2026): the Gradle version line of a Gradle build; absent for Maven. Optional.",
           "type": [

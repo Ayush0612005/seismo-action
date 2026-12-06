@@ -44,7 +44,7 @@ class GradleBuildTest {
         Path none = tmp.resolve("none");
         String c = commit(none, "README.md");
         Args.UsageException e = assertThrows(Args.UsageException.class, () -> Preflight.build(none, c));
-        assertTrue(e.getMessage().contains("Maven and Gradle"), e.getMessage());
+        assertTrue(e.getMessage().contains("Maven, Gradle and Python"), e.getMessage());
     }
 
     @Test

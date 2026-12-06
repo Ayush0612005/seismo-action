@@ -167,12 +167,16 @@ final class AuditReportCommand {
                 sb.append("| ").append(CommentCommand.code(e.getKey())).append(" | ").append(e.getValue().size())
                         .append(" |\n");
             }
-            sb.append("\nThe full list is in `report.html`; `seismo tests --uncovered` prints test skeletons for "
+            sb.append(LockIn.python(root) ? "\nThe full list is in `report.html`.\n\n"
+                    : "\nThe full list is in `report.html`; `seismo tests --uncovered` prints test skeletons for "
                     + "them.\n\n");
         }
         sb.append("- Only HTTP responses the tests received are compared. Outbound HTTP calls, database queries and "
                 + "messaging are not observed; request bodies are recorded but not compared.\n");
-        sb.append("- `MockMvcBuilders.standaloneSetup(...)` tests are not observed.\n");
+        sb.append(LockIn.python(root)
+                ? "- Only calls made through Starlette's `TestClient` or HTTPX's `ASGITransport` are observed; tests "
+                + "that call a running server over the network are not.\n"
+                : "- `MockMvcBuilders.standaloneSetup(...)` tests are not observed.\n");
         sb.append("- Labels are rule-based. \"Potentially breaking\" means a client could notice; whether one does "
                 + "depends on the clients.\n\n");
 
@@ -247,10 +251,11 @@ final class AuditReportCommand {
                     .append('\n'); // the note is the line above
         } else {
             sb.append("- **Ways out:**\n  1. Fix it: ").append(r.fix()).append('\n');
-            if (LockIn.of(f) != null) {
+            boolean lock = !LockIn.python(root) && LockIn.of(f) != null; // F10: no Java snippet for Python
+            if (lock) {
                 sb.append("  2. Keep the base behavior: add the test assertion `seismo tests` writes for it.\n");
             }
-            sb.append("  ").append(LockIn.of(f) != null ? 3 : 2)
+            sb.append("  ").append(lock ? 3 : 2)
                     .append(". Accept it on purpose: a rule in `.seismo.yml`, and tell the API's clients.\n");
         }
         List<String> ids = g.stream().map(x -> Json.str(x, "id")).filter(java.util.Objects::nonNull).toList();
@@ -304,7 +309,7 @@ final class AuditReportCommand {
                 steps.add("Look at the findings that could not be judged; most come from flaky tests or values that "
                         + "change on every run, which `.seismo.yml` can ignore.");
             }
-            if (!groups.isEmpty()) {
+            if (!groups.isEmpty() && !LockIn.python(root)) {
                 steps.add("Lock in the behavior you want to keep: `seismo tests --out <dir>` writes the assertions, "
                         + "so the next upgrade is checked by the project's own tests.");
             }
@@ -334,13 +339,19 @@ final class AuditReportCommand {
         Map<String, Object> a = Json.object(env.get("A"));
         Map<String, Object> b = Json.object(env.get("B"));
         boolean gradle = (a != null && a.get("gradle") != null) || (b != null && b.get("gradle") != null);
-        String[][] rows = {
-            {"commit", "Commit"}, {"springBoot", "Spring Boot"}, {"java", "Java"},
-            {gradle ? "gradle" : "maven", gradle ? "Gradle" : "Maven"}, {"tests", "Tests run"},
+        boolean python = (a != null && a.get("python") != null) || (b != null && b.get("python") != null);
+        String[][] head = python
+                ? new String[][] {{"commit", "Commit"}, {"framework", "Framework"}, {"python", "Python"}}
+                : new String[][] {{"commit", "Commit"}, {"springBoot", "Spring Boot"}, {"java", "Java"},
+                    {gradle ? "gradle" : "maven", gradle ? "Gradle" : "Maven"}};
+        String[][] tail = {
+            {"tests", "Tests run"},
             {"testsPassed", "Tests passed"}, {"exchanges", "HTTP exchanges recorded"},
             {"endpointsExercised", "Endpoints called"}, {"endpointsRegistered", "Endpoints registered"},
             {"durationSeconds", "Test time (s)"}, {"runnerImage", "Runner image"},
         };
+        List<String[]> rows = new ArrayList<>(List.of(head));
+        rows.addAll(List.of(tail));
         StringBuilder sb = new StringBuilder("| | Base (A) | Candidate (B) |\n| --- | --- | --- |\n");
         for (String[] r : rows) {
             String x = cell(a, r[0]);

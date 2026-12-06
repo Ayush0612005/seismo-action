@@ -60,9 +60,9 @@
         "dispatch": { "enum": ["REQUEST", "ERROR"] },
         "uri": { "type": "string" },
         "query": { "$ref": "#/$defs/nullableString" },
-        "transport": { "enum": ["mock", "server", null] },
+        "transport": { "enum": ["mock", "server", "asgi", null] },
         "attribution": { "$ref": "#/$defs/nullableString" },
-        "capture": { "enum": ["filter", "mockmvc"] },
+        "capture": { "enum": ["filter", "mockmvc", "pytest"] },
         "parallelConfigured": { "type": "boolean" },
         "status": { "type": "integer", "minimum": 100, "maximum": 599 },
         "exception": { "$ref": "#/$defs/nullableString" },
@@ -80,6 +80,7 @@
       "properties": {
         "springVersion": { "$ref": "#/$defs/nullableString" },
         "bootVersion": { "$ref": "#/$defs/nullableString" },
+        "framework": { "type": "string" },
         "endpoints": { "type": "array", "items": { "type": "string" } },
         "mappings": {
           "type": "array",

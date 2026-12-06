@@ -11,6 +11,10 @@ This guide installs the GitHub Action (step 2c). Every claim below points to a r
 
 - Maven build with a `pom.xml`, or Gradle build with `build.gradle(.kts)` or `settings.gradle(.kts)`, at the
   repository root. With Gradle the project's `gradlew` is used. Java and Kotlin tests both work.
+- Or (0.3.0, early) a Python project with `pyproject.toml`, `requirements.txt`, `setup.py` or `setup.cfg` at the
+  root, a FastAPI (Starlette) app and pytest tests that call it through `TestClient` or HTTPX's `ASGITransport`. The
+  Action sets up Python from the `python-version` input, else the merge base's `.python-version`, else 3.12. The
+  Spring-specific points below do not apply; tests that call a running server over the network are not observed.
 - Spring MVC (servlet) app on Spring Boot 3.5 or 4.x. WebFlux is not supported.
 - Tests that reach the app over HTTP:
   - `@WebMvcTest`, `@AutoConfigureMockMvc`, or `@SpringBootTest(webEnvironment = RANDOM_PORT)` with a real client:
@@ -198,6 +202,8 @@ Seismo has no server and sends no telemetry.
 
 - Maven or Gradle (Gradle tested on one single-module Kotlin app; no Android); Spring MVC only; GitHub-hosted
   Ubuntu runners only (others not tested).
+- Python: FastAPI with pytest, tested on one demo app of our own. Flask, Django, the lock-in snippets and
+  `seismo tests` are not available for Python.
 - `standaloneSetup` MockMvc is uncovered. Outbound HTTP calls, database queries and messaging are not observed.
   Request bodies are captured but not compared.
 - Tests that exist only on the head have nothing to compare against, so they produce no findings.

@@ -95,6 +95,9 @@ final class Report {
         if (uniqueId == null) {
             return null;
         }
+        if (!uniqueId.contains("[class:") && uniqueId.contains("::")) {
+            return uniqueId; // F10: a pytest node id (tests/test_notes.py::test_create) already reads well
+        }
         String cls = uniqueId.replaceAll(".*\\[class:([^\\]]*)\\].*", "$1");
         cls = cls.substring(cls.lastIndexOf('.') + 1);
         String rest = uniqueId.replaceAll(".*\\[class:[^\\]]*\\]/?", "").replaceAll("\\[[a-z-]+:", "")
@@ -400,6 +403,17 @@ final class Report {
         if (mf.get("gradle") != null) { // F8
             m.put("gradle", mf.get("gradle"));
         }
+        if (mf.get("python") != null) { // F10: the interpreter and the web framework, from the installed packages
+            m.put("python", mf.get("python"));
+            for (String[] fw : new String[][] {{"fastapi", "FastAPI"}, {"starlette", "Starlette"},
+                    {"flask", "Flask"}, {"django", "Django"}}) {
+                String v = o.dependencies().get(Upgrades.PYPI + ":" + fw[0] + ":whl");
+                if (v != null) {
+                    m.put("framework", fw[1] + " " + Upgrades.version(v));
+                    break;
+                }
+            }
+        }
         m.put("os", mf.get("os"));
         m.put("runnerImage", mf.get("image"));
         Object images = mf.get("containerImages");
@@ -442,7 +456,12 @@ final class Report {
 
         md.append("| | Baseline (A) | Candidate (B) |\n| --- | --- | --- |\n");
         row(md, "Commit", shortSha(a.manifest().get("commit")), shortSha(b.manifest().get("commit")));
-        row(md, "Spring Boot", a.bootVersion(), b.bootVersion());
+        boolean python = a.manifest().get("python") != null || b.manifest().get("python") != null;
+        if (python) { // F10
+            row(md, "Framework", environment(a).get("framework"), environment(b).get("framework"));
+        } else {
+            row(md, "Spring Boot", a.bootVersion(), b.bootVersion());
+        }
         row(md, "Build", a.manifest().get("build"), b.manifest().get("build"));
         row(md, "Tests (passed / total)", passed(a), passed(b));
         if (!a.failedContainers().isEmpty() || !b.failedContainers().isEmpty()) {
@@ -452,7 +471,11 @@ final class Report {
         row(md, "Endpoints exercised / registered", a.exercised().size() + " / " + a.endpoints().size(),
                 b.exercised().size() + " / " + b.endpoints().size());
         row(md, "Test run", a.manifest().get("durationSeconds") + " s", b.manifest().get("durationSeconds") + " s");
-        row(md, "Java", a.manifest().get("java"), b.manifest().get("java"));
+        if (python) {
+            row(md, "Python", a.manifest().get("python"), b.manifest().get("python"));
+        } else {
+            row(md, "Java", a.manifest().get("java"), b.manifest().get("java"));
+        }
         Object imgA = a.manifest().get("containerImages");
         Object imgB = b.manifest().get("containerImages");
         row(md, "Container images", imgA, imgB);
@@ -470,10 +493,13 @@ final class Report {
             if (side.exchanges().isEmpty() && !side.endpoints().isEmpty() && !side.buildFailed()) {
                 md.append("> Not observed: ").append(side == a ? "the baseline" : "the candidate")
                         .append(" registered ").append(side.endpoints().size())
-                        .append(" endpoints but no HTTP exchange was captured. The tests' HTTP calls were not "
-                                + "observed (for example MockMvc built with `standaloneSetup`, or "
-                                + "`@AutoConfigureMockMvc(addFilters = false)`), so HTTP behavior was not compared."
-                                + "\n\n");
+                        .append(" endpoints but no HTTP exchange was captured. The tests' HTTP calls were not ")
+                        .append(side.manifest().get("python") != null
+                                ? "observed (Seismo sees calls made through Starlette's `TestClient` or HTTPX's "
+                                + "`ASGITransport`; a test calling a running server over the network is not seen)"
+                                : "observed (for example MockMvc built with `standaloneSetup`, or "
+                                + "`@AutoConfigureMockMvc(addFilters = false)`)")
+                        .append(", so HTTP behavior was not compared.\n\n");
             }
         }
 

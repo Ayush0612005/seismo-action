@@ -6,7 +6,7 @@
 
     <groupId>dev.seismo</groupId>
     <artifactId>seismo-capture</artifactId>
-    <version>0.2.0</version>
+    <version>0.1.0-SNAPSHOT</version>
     <name>Seismo capture</name>
     <description>
         Added to the test classpath of Seismo's temporary checkout (never the customer's repo). Records the HTTP
@@ -16,7 +16,7 @@
 
     <properties>
         <!-- reproducible jars: the F5 cached-baseline key includes the SHA-256 of seismo.jar -->
-        <project.build.outputTimestamp>2026-12-06T11:40:55Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-06T00:00:00Z</project.build.outputTimestamp>
         <!-- Boot 3.5 apps may still run on Java 17. -->
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

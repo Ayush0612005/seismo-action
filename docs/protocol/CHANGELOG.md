@@ -34,6 +34,10 @@ One record per line of `observations.jsonl`. Record fields are `schema`, `kind`,
 - 6 Dec 2026 (B, `seismo tests --snapshot`): `http.exchange` value `requestParams` (optional object of string
   lists): the request parameters (query and form, including MockMvc `.param(...)`), with the values of names like
   password, secret, token or key written as `<redacted>`. Written only when there are parameters.
+- 6 Dec 2026 (F10, Python): `http.exchange` known values `transport` `asgi` (an ASGI app called in-process by
+  Starlette's `TestClient` or HTTPX's `ASGITransport`) and `capture` `pytest` (the pytest plugin);
+  `http.mappings` value `framework` (optional string, for example `fastapi 0.115.6`), with `springVersion` and
+  `bootVersion` null. Python dependencies are `dep.resolved` records keyed `pypi:<name>:whl`.
 
 ## manifest v1
 
@@ -48,6 +52,8 @@ Its `protocol` value is the observation version (`seismo.observation/v1`).
   given, which put a local path into the artifact. Format unchanged.
 - 6 Dec 2026 (F8): `runner` known value `java-gradle`; optional `gradle` (the Gradle version line) on Gradle
   builds, where `maven` is null. `command` names the init script by file name only (`-I seismo-init-B.gradle`).
+- 6 Dec 2026 (F10): `runner` known value `python-pytest`; optional `python` (the Python version line) on Python
+  projects, where `java`, `maven` and `springBoot` are null.
 
 ## findings v1
 
@@ -92,6 +98,8 @@ Its `protocol` value is the observation version (`seismo.observation/v1`).
   Absent otherwise. Optional.
 - 6 Dec 2026 (F8): `environment` side `gradle` (the Gradle version line), present on Gradle builds only, where
   `maven` is null. Optional.
+- 6 Dec 2026 (F10): `environment` side `python` (the Python version line) and `framework` (for example
+  `FastAPI 0.115.6`), present on Python projects only. Optional.
 
 ## config v1
 
