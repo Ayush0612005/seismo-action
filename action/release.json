@@ -1,7 +1,7 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "sha256": {
-    "seismo": "989326ff72fcf7f04e1312e6fd72245ae37d2f1ff644f00040f4e794b46476ce",
-    "seismo-capture": "598fe738eb8374b74b8024f8297ee84f90ec4c39a231c6ba5e3eb12998f549bd"
+    "seismo": "d4c339b7c1fc6e31352fe739ad1189b2d09403b63f388b29f97f5ec5d1f1947a",
+    "seismo-capture": "c29f2fe6331df9467d6e98a6426ee48be6356c12b70ca2d9de60c0c50b45241c"
   }
 }

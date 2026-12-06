@@ -7,7 +7,7 @@
     <!-- Aggregator only: builds the modules together so the replay harness can use seismo-core and seismo-maven. -->
     <groupId>dev.seismo</groupId>
     <artifactId>seismo-build</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <packaging>pom</packaging>
 
     <modules>

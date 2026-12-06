@@ -38,7 +38,7 @@ import java.util.Map;
  */
 public final class Main {
 
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.2.0";
 
     static final String HELP = "Seismo " + VERSION + """
             : runs a project's own tests on a pull request's base and head and reports the
