@@ -47,13 +47,38 @@ final class Preflight {
         }
     }
 
-    /** Seismo builds Maven projects with a {@code pom.xml} at the repository root. */
+    /** Build files at the repository root that make a Gradle build (F8), Kotlin DSL included. */
+    static final java.util.List<String> GRADLE_FILES = java.util.List.of("settings.gradle.kts", "settings.gradle",
+            "build.gradle.kts", "build.gradle");
+
+    /**
+     * The build of {@code commit}: Maven with a root {@code pom.xml} (preferred when both exist, as before F8),
+     * else Gradle with a root settings or build script; otherwise a usage error.
+     */
+    static Build build(Path repo, String commit) {
+        if (exists(repo, commit, "pom.xml")) {
+            return Build.MAVEN;
+        }
+        for (String f : GRADLE_FILES) {
+            if (exists(repo, commit, f)) {
+                return Build.GRADLE;
+            }
+        }
+        throw new Args.UsageException("no pom.xml, build.gradle(.kts) or settings.gradle(.kts) at the repository "
+                + "root on " + shortSha(commit) + " (Seismo supports Maven and Gradle builds)");
+    }
+
+    /** The build check alone (diff and warm, before anything runs). */
     static void pom(Path repo, String commit) {
+        build(repo, commit);
+    }
+
+    private static boolean exists(Path repo, String commit, String file) {
         try {
-            Proc.output(repo, null, "git", "cat-file", "-e", commit + ":pom.xml");
+            Proc.output(repo, null, "git", "cat-file", "-e", commit + ":" + file);
+            return true;
         } catch (IOException e) {
-            throw new Args.UsageException("no pom.xml at the repository root on " + shortSha(commit)
-                    + " (Seismo supports Maven projects only; Gradle is not supported)");
+            return false;
         }
     }
 

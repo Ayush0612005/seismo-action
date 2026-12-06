@@ -63,13 +63,27 @@ class PreflightTest {
     }
 
     @Test
-    void aRepositoryWithoutPomXmlIsToldMavenOnly() throws Exception {
-        Path repo = repo(false);
+    void aRepositoryWithoutABuildFileIsNamed() throws Exception {
+        // F8 (6 Dec 2026): before, a build.gradle repository got "Maven projects only"; Gradle is now supported
+        Path repo = Files.createDirectories(tmp.resolve("nobuild"));
+        Files.writeString(repo.resolve("README.md"), "x");
+        git(repo, "init", "-q");
+        git(repo, "add", "-A");
+        git(repo, "-c", "user.name=seismo-test", "-c", "user.email=seismo-test@example.invalid", "-c",
+                "commit.gpgsign=false", "commit", "-q", "-m", "x");
         String m = usage("diff", "--repo", repo.toString(), "--base", "HEAD", "--head", "HEAD", "--out",
                 tmp.resolve("out").toString());
-        assertTrue(m.startsWith("no pom.xml at the repository root on "), m);
-        assertTrue(m.contains("Maven projects only"), m);
+        assertTrue(m.startsWith("no pom.xml, build.gradle(.kts) or settings.gradle(.kts) at the repository root on "),
+                m);
         assertFalse(Files.exists(tmp.resolve("out")), "nothing was built or written");
+    }
+
+    @Test
+    void aGradleBuildWithoutWrapperOrGradleIsAUsageError() throws Exception {
+        Path repo = repo(false); // build.gradle, no gradlew
+        String m = usage("diff", "--repo", repo.toString(), "--base", "HEAD", "--head", "HEAD", "--out",
+                tmp.resolve("out").toString(), "--gradle", tmp.resolve("no-such-gradle").toString());
+        assertTrue(m.startsWith("Gradle not found: the project has no gradlew"), m);
     }
 
     @Test

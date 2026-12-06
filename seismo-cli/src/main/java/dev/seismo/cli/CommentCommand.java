@@ -210,6 +210,10 @@ final class CommentCommand {
         }
         head.append("Findings to review: ").append(String.join(", ", parts)).append(".\n\n");
         head.append(configNote(root));
+        String known = KnownChanges.line(root); // F7: titles from the bundled catalog, by id
+        if (known != null) {
+            head.append(known).append(". They are still counted; why and sources are in `report.html`.\n\n");
+        }
         head.append("| Label | Where | What | Baseline | Candidate | Seen |\n| --- | --- | --- | --- | --- | ---: |\n");
 
         String foot = meanings(rows) + coverageLine(root) + footer(runUrl);
@@ -297,9 +301,15 @@ final class CommentCommand {
             if (reg <= 0 || ex < 0 || ex > reg) {
                 return "";
             }
-            return "\n" + ex + " of " + reg + " registered endpoints were called by the tests; Seismo sees only those."
-                    + (ex == reg - 1 ? " The other one is listed as uncovered in the report."
-                            : ex < reg ? " The other " + (reg - ex) + " are listed as uncovered in the report." : "")
+            // controller names come from the pull request's code: identifier characters only, in code spans
+            String top = Uncovered.top(Uncovered.read(root), 3,
+                    n -> "`" + n.replaceAll("[^A-Za-z0-9_$]", "") + "`");
+            String trend = Uncovered.trend(c);
+            return "\n" + ex + " of " + reg + " registered endpoints were called by the tests"
+                    + (trend == null ? "" : " (" + trend + ")") + "; Seismo sees only those."
+                    + (ex == reg - 1 ? " The other one is listed as uncovered in the report"
+                            : ex < reg ? " The other " + (reg - ex) + " are listed as uncovered in the report" : "")
+                    + (ex < reg ? (top == null ? "." : " (" + top + ").") : "")
                     + "\n";
         } catch (NumberFormatException x) {
             return "";

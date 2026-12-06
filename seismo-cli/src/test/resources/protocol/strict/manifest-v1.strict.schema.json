@@ -39,7 +39,8 @@
     },
     "runner": {
       "enum": [
-        "java-maven"
+        "java-maven",
+        "java-gradle"
       ]
     },
     "label": {
@@ -102,6 +103,10 @@
         "string",
         "null"
       ]
+    },
+    "gradle": {
+      "type": "string",
+      "pattern": "^Gradle [0-9]"
     },
     "java": {
       "type": [

@@ -26,7 +26,8 @@ final class LeakAudit {
         }
     }
 
-    static final List<String> FILES = List.of("findings.json", "report.md", "report.html", "comment.md");
+    static final List<String> FILES = List.of("findings.json", "report.md", "report.html", "comment.md",
+            AuditReportCommand.FILE);
 
     private static final Object[][] PATTERNS = {
         {"JWT", Normalizer.EMBEDDED_JWT},

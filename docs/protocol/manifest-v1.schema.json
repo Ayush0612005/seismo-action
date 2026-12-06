@@ -35,11 +35,12 @@
       "type": "string"
     },
     "runner": {
-      "description": "java-maven",
+      "description": "java-maven, or java-gradle (F8, 6 Dec 2026)",
       "anyOf": [
         {
           "enum": [
-            "java-maven"
+            "java-maven",
+            "java-gradle"
           ]
         },
         {
@@ -113,6 +114,14 @@
       ]
     },
     "maven": {
+      "description": "The first line of mvn -v; null for a Gradle build (F8).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "gradle": {
+      "description": "F8 (6 Dec 2026): the Gradle version line (for example Gradle 8.14.3) of a Gradle build. Optional.",
       "type": [
         "string",
         "null"

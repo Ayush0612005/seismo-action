@@ -83,7 +83,7 @@ public final class SeismoMockMvcResultHandler implements ResultHandler {
                 endpoint, "REQUEST", req.getRequestURI(), req.getQueryString(), "mock", attribution, res.getStatus(),
                 null, reqHeaders,
                 SeismoCaptureFilter.body(reqBody == null ? new byte[0] : reqBody, req.getContentType(), maxBodyBytes),
-                resHeaders, SeismoCaptureFilter.body(res.getContentAsByteArray(), res.getContentType(), maxBodyBytes));
+                SeismoCaptureFilter.params(req.getParameterMap()), resHeaders, SeismoCaptureFilter.body(res.getContentAsByteArray(), res.getContentType(), maxBodyBytes));
         req.setAttribute(SeismoCaptureFilter.RECORDED_ATTRIBUTE, Boolean.TRUE);
         writer.write("http.exchange", testId, key, value);
     }

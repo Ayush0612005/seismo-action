@@ -1,0 +1,67 @@
+// Seismo init script (F8). Passed with -I from outside the clone; never written into the repository.
+// Groovy, so it serves projects with Groovy and Kotlin build scripts alike. Gradle 8 and 9.
+//
+// SEISMO_CAPTURE_JAR  the seismo-capture jar to add to every test runtime classpath (unset: no capture)
+// SEISMO_CAPTURE_DIR  where the capture writes its per-JVM files (passed to each test JVM)
+// SEISMO_DEPS_FILE, SEISMO_DEPS_DIRECT_FILE  where the task seismoDependencies writes the resolved and the declared
+//                                            dependencies, one "group:module:jar:version:scope" per line (the
+//                                            format of Maven's dependency:list)
+
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
+def seismoCaptureJar = System.getenv('SEISMO_CAPTURE_JAR')
+def seismoCaptureDir = System.getenv('SEISMO_CAPTURE_DIR')
+
+allprojects { p ->
+    p.plugins.withId('java') {
+        if (seismoCaptureJar) {
+            p.dependencies.add('testRuntimeOnly', p.files(seismoCaptureJar))
+        }
+        p.tasks.withType(Test).configureEach { t ->
+            // like -Dmaven.test.failure.ignore: a failing test is a finding, not a failed build
+            t.ignoreFailures = true
+            // every side runs its tests: never up to date, never from a build cache
+            t.outputs.upToDateWhen { false }
+            t.outputs.cacheIf { false }
+            if (seismoCaptureDir) {
+                t.environment('SEISMO_CAPTURE_DIR', seismoCaptureDir)
+            }
+        }
+    }
+}
+
+rootProject { root ->
+    root.tasks.register('seismoDependencies') { task ->
+        task.doLast {
+            def all = new TreeMap<String, String>()   // group:module -> "version:scope", runtime before test
+            def direct = new TreeSet<String>()
+            root.allprojects.each { pr ->
+                [['runtimeClasspath', 'compile'], ['testRuntimeClasspath', 'test']].each { pair ->
+                    def cfg = pr.configurations.findByName(pair[0])
+                    if (cfg == null || !cfg.canBeResolved) {
+                        return
+                    }
+                    def result = cfg.incoming.resolutionResult
+                    result.allComponents.each { c ->
+                        if (c.id instanceof ModuleComponentIdentifier) {
+                            def ga = c.id.group + ':' + c.id.module
+                            if (!all.containsKey(ga)) {
+                                all.put(ga, c.id.version + ':' + pair[1])
+                            }
+                        }
+                    }
+                    result.root.dependencies.each { d ->
+                        if (d instanceof ResolvedDependencyResult && d.selected.id instanceof ModuleComponentIdentifier) {
+                            direct.add(d.selected.id.group + ':' + d.selected.id.module)
+                        }
+                    }
+                }
+            }
+            def lines = all.collect { ga, vs -> ga + ':jar:' + vs }
+            new File(System.getenv('SEISMO_DEPS_FILE')).text = lines.join('\n') + '\n'
+            def directLines = all.findAll { ga, vs -> direct.contains(ga) }.collect { ga, vs -> ga + ':jar:' + vs }
+            new File(System.getenv('SEISMO_DEPS_DIRECT_FILE')).text = directLines.join('\n') + '\n'
+        }
+    }
+}

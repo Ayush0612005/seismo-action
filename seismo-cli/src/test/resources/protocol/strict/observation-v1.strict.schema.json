@@ -68,6 +68,7 @@
         "exception": { "$ref": "#/$defs/nullableString" },
         "requestHeaders": { "$ref": "#/$defs/headers" },
         "requestBody": { "$ref": "#/$defs/body" },
+        "requestParams": { "$ref": "#/$defs/headers", "minProperties": 1 },
         "responseHeaders": { "$ref": "#/$defs/headers" },
         "responseBody": { "$ref": "#/$defs/body" }
       },

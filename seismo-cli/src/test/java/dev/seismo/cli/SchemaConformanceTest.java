@@ -76,6 +76,34 @@ class SchemaConformanceTest {
     }
 
     @Test
+    void aGradleManifestIsCurrentAndHasNoLocalPaths() throws Exception {
+        // F8: runner java-gradle, gradle version line, maven null, the init script and wrapper by file name only
+        Path side = Files.createDirectories(tmp.resolve("G"));
+        FileUtil.writeLines(side.resolve("observations.jsonl"), currentFixtureLines());
+        Observations obs = Observations.load(side);
+        RunCommand.Options o = new RunCommand.Options(tmp, "HEAD", "B", tmp, "mvn", "test", List.of(), null, false,
+                true);
+        String version = "\n------------------------------------------------------------\nGradle 8.14.3\n"
+                + "------------------------------------------------------------\n\nBuild time:   2025-07-04\n"
+                + "Kotlin:        2.0.21\nLauncher JVM:  21.0.9 (Eclipse Adoptium 21.0.9+10-LTS)\n"
+                + "Daemon JVM:    /usr/lib/jvm/temurin-21 (no JDK specified, using current Java home)\n";
+        Map<String, Object> man = RunCommand.manifest(o, "0123456789abcdef0123456789abcdef01234567",
+                Instant.parse("2026-12-06T10:00:00Z"), Instant.parse("2026-12-06T10:02:00Z"),
+                Duration.ofSeconds(100), List.of("/home/runner/work/_temp/out/.work/B/gradlew", "--no-daemon", "-I",
+                        "/home/runner/work/_temp/out/.work/seismo-init-B.gradle", "test", "--continue"), 0,
+                version, obs, new TreeSet<>(), Build.GRADLE);
+        String json = Json.pretty(man);
+        assertEquals(List.of(), ProtocolSchemas.currentOutputErrors(Doc.MANIFEST, json), json);
+        assertEquals("java-gradle", man.get("runner"));
+        assertEquals("Gradle 8.14.3", man.get("gradle"));
+        assertEquals(null, man.get("maven"));
+        assertEquals("Java version: 21.0.9, vendor: Eclipse Adoptium", man.get("java")); // Maven's form (F8)
+        assertEquals(List.of("gradlew", "--no-daemon", "-I", "seismo-init-B.gradle", "test", "--continue"),
+                man.get("command"), json);
+        assertFalse(json.contains("/home/runner") || json.contains("/usr/lib/jvm"), json);
+    }
+
+    @Test
     void currentObservationFixtureIsCurrent() throws Exception {
         for (String line : currentFixtureLines()) {
             assertEquals(List.of(), ProtocolSchemas.currentOutputErrors(Doc.OBSERVATION, line), line);

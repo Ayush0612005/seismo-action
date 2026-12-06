@@ -9,7 +9,8 @@ This guide installs the GitHub Action (step 2c). Every claim below points to a r
 
 ## 1. Check that your project fits (2 minutes)
 
-- Maven build with a `pom.xml` at the repository root. Gradle is not supported.
+- Maven build with a `pom.xml`, or Gradle build with `build.gradle(.kts)` or `settings.gradle(.kts)`, at the
+  repository root. With Gradle the project's `gradlew` is used. Java and Kotlin tests both work.
 - Spring MVC (servlet) app on Spring Boot 3.5 or 4.x. WebFlux is not supported.
 - Tests that reach the app over HTTP:
   - `@WebMvcTest`, `@AutoConfigureMockMvc`, or `@SpringBootTest(webEnvironment = RANDOM_PORT)` with a real client:
@@ -54,6 +55,8 @@ Inputs of the first file:
 | `upload-raw` | false | Also upload the raw, unredacted observations (7 days) |
 | `docker-min-api` | empty | Only for Testcontainers before 1.21.4 on current runners (e.g. `1.32`) |
 | `min-coverage` | empty | Coverage gate: the least share, in whole percent, of the app's registered endpoints that the tests must call on the head. Below it the run is blocking. Empty = no gate |
+| `cache-baseline` | true | Reuse the base runs (A and A′) of an earlier run on the same merge-base from the Actions cache (section 6) |
+| `mode` | diff | `diff` on pull requests; `warm` in `seismo-warm.yml` (section 6) |
 
 Inputs of the second file:
 
@@ -154,6 +157,24 @@ you use, never from forks or outside contributors.
 from the default branch, and only after a workflow named `seismo` (check `workflows: [seismo]`). A `paths` filter on
 `seismo.yml` that skips a pull request also skips the check; do not filter it if the check is required.
 
+## 6. Optional: a cached baseline (2 minutes)
+
+Each run builds the base twice (A and A′) and the head once (B). The base of a pull request is usually the tip of
+the default branch, so the same A and A′ are built again and again. With `cache-baseline: true` (the default) a run
+saves its A and A′ in the Actions cache, and the next run on the same merge-base restores them and builds only the
+head. The comment and the check then say "Baseline: cached from <commit> (saved N min)".
+
+A cache saved by a pull request is visible only to that pull request (GitHub's cache scoping), so it helps when a
+pull request is pushed again. To share the baseline with every pull request, also copy
+`action/examples/seismo-warm.yml` to `.github/workflows/seismo-warm.yml`: on each push to the default branch it
+runs and caches only the baseline of that commit (`mode: warm`). It runs only your default branch's code, never
+pull request code, with a read-only token. Keep `goal`, `maven-args`, `repeat` and the JDK inputs the same in both
+files, or the keys differ and nothing is reused.
+
+The cache key covers the merge-base commit, the runner image, the Seismo jar, the base JDK, the goal, the Maven
+arguments and `repeat`; there are no partial matches. Seismo checks the same key again inside the cache before using
+it, and a base build that failed is never cached. Set `cache-baseline: false` to build every side every time.
+
 ## Data handling
 
 Nothing leaves your runner except the artifacts uploaded to your own repository's Actions storage, the one
@@ -175,13 +196,15 @@ Seismo has no server and sends no telemetry.
 
 ## Known limits
 
-- Maven only; Spring MVC only; GitHub-hosted Ubuntu runners only (others not tested).
+- Maven or Gradle (Gradle tested on one single-module Kotlin app; no Android); Spring MVC only; GitHub-hosted
+  Ubuntu runners only (others not tested).
 - `standaloneSetup` MockMvc is uncovered. Outbound HTTP calls, database queries and messaging are not observed.
   Request bodies are captured but not compared.
 - Tests that exist only on the head have nothing to compare against, so they produce no findings.
 - Parallel test execution makes a comparison inconclusive.
 - Dependencies from authenticated registries are not supported: the job gets no secrets.
-- Large projects can take more than 30 minutes (A + A′ + B; see the support matrix "Performance").
+- Large projects can take more than 30 minutes (A + A′ + B; see the support matrix "Performance"). A cached
+  baseline (section 6) leaves only B.
 - **Self-hosted runners:** do not use this workflow on persistent self-hosted runners for pull requests from forks.
   It runs the pull request's code, and a persistent runner keeps what that code leaves behind (`SECURITY.md`).
 - Pull requests from forks: tested on a private repository with a collaborator's fork (read-only token, no secrets;

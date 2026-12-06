@@ -23,7 +23,7 @@ inputs:
     description: Maven goal that runs the tests.
     default: test
   maven-args:
-    description: Extra Maven arguments, for both sides.
+    description: Extra build arguments (Maven or Gradle), for both sides.
     default: ""
   fail-on:
     description: regression, breaking or none.
@@ -36,6 +36,17 @@ inputs:
       Coverage gate (F1b): the least share, in whole percent, of the app's registered endpoints that the tests must
       call on the head. Below it the comparison is blocking (exit 1). Empty = no gate.
     default: ""
+  cache-baseline:
+    description: >-
+      Reuse the base runs (A and A′) of an earlier run on the same merge-base from the Actions cache (F5). The key
+      covers the merge-base, the runner image, the Seismo jar, the base JDK, goal, Maven arguments and repeat; exact
+      keys only. "true" or "false".
+    default: "true"
+  mode:
+    description: >-
+      diff (pull_request: compare base and head) or warm (push to the default branch: run and cache only the baseline
+      of the pushed commit, so the pull requests based on it skip A and A′; see examples/seismo-warm.yml).
+    default: diff
   upload-raw:
     description: Also upload the raw observations (unredacted). "true" or "false".
     default: "false"
@@ -60,19 +71,40 @@ runs:
         MIN_COVERAGE: ${{ inputs.min-coverage }}
         UPLOAD_RAW: ${{ inputs.upload-raw }}
         MIN_API: ${{ inputs.docker-min-api }}
+        CACHE_BASELINE: ${{ inputs.cache-baseline }}
+        MODE: ${{ inputs.mode }}
         EVENT: ${{ github.event_name }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       run: |
         fail() { echo "::error::seismo: $1"; exit 1; }
-        [ "$EVENT" = "pull_request" ] || fail "runs on pull_request events only (got $EVENT)"
-        [ -f pom.xml ] || fail "no pom.xml at the repository root (Maven only)"
-        # each side's JDK: the input, else that commit's own pom.xml, else 21 (the same JDK on both sides for an
-        # ordinary pull request; base vs head JDK when the pull request changes it)
+        [[ "$MODE" =~ ^(diff|warm)$ ]] || fail "mode is diff or warm"
+        [[ "$CACHE_BASELINE" =~ ^(true|false)$ ]] || fail "cache-baseline is true or false"
+        if [ "$MODE" = "warm" ]; then
+          # warm-up: the pushed commit is the merge-base of the pull requests opened on it; no pull request code runs
+          [[ "$EVENT" =~ ^(push|workflow_dispatch|schedule)$ ]] \
+            || fail "mode warm runs on push, workflow_dispatch or schedule (got $EVENT)"
+          [ "$CACHE_BASELINE" = "true" ] || fail "mode warm needs cache-baseline: true"
+          BASE_SHA=$GITHUB_SHA
+          HEAD_SHA=$GITHUB_SHA
+        else
+          [ "$EVENT" = "pull_request" ] || fail "runs on pull_request events only (got $EVENT)"
+        fi
+        # Maven (root pom.xml) or Gradle (root settings or build script, Groovy or Kotlin DSL; F8)
+        [ -f pom.xml ] || [ -f build.gradle ] || [ -f build.gradle.kts ] || [ -f settings.gradle ] \
+          || [ -f settings.gradle.kts ] || fail "no pom.xml or Gradle build script at the repository root"
+        # each side's JDK: the input, else that commit's own build file, else 21 (the same JDK on both sides for an
+        # ordinary pull request; base vs head JDK when the pull request changes it). Maven: java.version or
+        # maven.compiler.release. Gradle: JavaLanguageVersion.of(N), jvmToolchain(N) or JavaVersion.VERSION_N.
         pom_jdk() {
           local v
           v=$(git show "$1:pom.xml" 2>/dev/null | grep -oE '<(java\.version|maven\.compiler\.release)>[0-9]+<' \
             | head -n 1 | grep -oE '[0-9]+' || true)
+          if [ -z "$v" ]; then
+            v=$( (git show "$1:build.gradle.kts" 2>/dev/null; git show "$1:build.gradle" 2>/dev/null) \
+              | grep -oE '(JavaLanguageVersion\.of\(|jvmToolchain\(|JavaVersion\.VERSION_)[0-9]+' \
+              | head -n 1 | grep -oE '[0-9]+$' || true)
+          fi
           if [[ "$v" =~ ^[0-9]{2}$ ]]; then echo "$v"; else echo 21; fi
         }
         merge_base=$(git merge-base "$BASE_SHA" "$HEAD_SHA") || fail "no merge base (checkout needs fetch-depth: 0)"
@@ -82,6 +114,7 @@ runs:
         echo "JDK: base $BASE_JDK, head $HEAD_JDK"
         echo "base-jdk=$BASE_JDK" >> "$GITHUB_OUTPUT"
         echo "head-jdk=$HEAD_JDK" >> "$GITHUB_OUTPUT"
+        echo "merge-base=$merge_base" >> "$GITHUB_OUTPUT"
         [[ "$REPEAT" =~ ^(true|false)$ ]] || fail "repeat is true or false"
         [[ "$FAIL_ON" =~ ^(regression|breaking|none)$ ]] || fail "fail-on is regression, breaking or none"
         [[ "$INCONCLUSIVE" =~ ^(warn|fail)$ ]] || fail "inconclusive is warn or fail"
@@ -120,10 +153,60 @@ runs:
         ACTION_REPO: ${{ github.action_repository }}
       run: bash "$GITHUB_ACTION_PATH/get-seismo.sh" "$GITHUB_ACTION_PATH" "$ACTION_REPO" capture
 
-    - name: seismo diff
-      id: diff
+    # F5 cached baseline. Exact keys only (no restore-keys), and seismo checks its own key inside the cache again, so
+    # a baseline of another merge-base or setting is never used. GitHub scopes a cache saved by a pull request to that
+    # pull request; only caches saved on the default branch (mode: warm) are shared with other pull requests.
+    - name: Baseline cache key
+      id: cachekey
+      if: ${{ inputs.cache-baseline == 'true' }}
       shell: bash
       env:
+        MERGE_BASE: ${{ steps.inputs.outputs.merge-base }}
+        BASE_JDK: ${{ steps.inputs.outputs.base-jdk }}
+        GOAL: ${{ inputs.goal }}
+        MAVEN_ARGS_APP: ${{ inputs.maven-args }}
+        REPEAT: ${{ inputs.repeat }}
+      run: |
+        jar=$(sha256sum "$RUNNER_TEMP/seismo-bin/seismo.jar" | cut -c1-64)
+        settings=$(printf '%s\n' "$jar" "$BASE_JDK" "$GOAL" "$MAVEN_ARGS_APP" "$REPEAT" | sha256sum | cut -c1-16)
+        echo "key=seismo-baseline-v1-${ImageOS:-os}-${ImageVersion:-img}-$MERGE_BASE-$settings" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache/restore@v4
+      id: cacherestore
+      if: ${{ inputs.cache-baseline == 'true' }}
+      with:
+        path: ${{ runner.temp }}/seismo-baseline
+        key: ${{ steps.cachekey.outputs.key }}
+
+    - name: seismo warm
+      id: warm
+      if: ${{ inputs.mode == 'warm' && steps.cacherestore.outputs.cache-hit != 'true' }}
+      shell: bash
+      env:
+        BASE_JDK: ${{ steps.inputs.outputs.base-jdk }}
+        REPEAT: ${{ inputs.repeat }}
+        GOAL: ${{ inputs.goal }}
+        MAVEN_ARGS_APP: ${{ inputs.maven-args }}
+      run: |
+        base_jh=$(printenv "JAVA_HOME_${BASE_JDK}_X64")
+        repeat=()
+        [ "$REPEAT" = "false" ] && repeat=(--no-repeat)
+        java -jar "$RUNNER_TEMP/seismo-bin/seismo.jar" warm --repo "$GITHUB_WORKSPACE" --rev "$GITHUB_SHA" \
+          --out "$RUNNER_TEMP/seismo-out" --goal "$GOAL" --maven-args "$MAVEN_ARGS_APP" \
+          --base-java-home "$base_jh" --baseline-dir "$RUNNER_TEMP/seismo-baseline" "${repeat[@]}"
+        if [ -f "$RUNNER_TEMP/seismo-baseline/baseline.json" ]; then
+          echo "save-baseline=true" >> "$GITHUB_OUTPUT"
+          echo "Seismo: baseline of ${GITHUB_SHA:0:10} cached for the pull requests based on it." >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo "::warning::Seismo: the baseline of ${GITHUB_SHA:0:10} did not build; nothing cached."
+        fi
+
+    - name: seismo diff
+      id: diff
+      if: ${{ inputs.mode == 'diff' }}
+      shell: bash
+      env:
+        CACHE_BASELINE: ${{ inputs.cache-baseline }}
         BASE_JDK: ${{ steps.inputs.outputs.base-jdk }}
         HEAD_JDK: ${{ steps.inputs.outputs.head-jdk }}
         REPEAT: ${{ inputs.repeat }}
@@ -140,13 +223,20 @@ runs:
         [ "$REPEAT" = "false" ] && repeat=(--no-repeat)
         gate=()
         [ -n "$MIN_COVERAGE" ] && gate=(--min-coverage "$MIN_COVERAGE")
+        cache=()
+        [ "$CACHE_BASELINE" = "true" ] && cache=(--baseline-dir "$RUNNER_TEMP/seismo-baseline")
         set +e
         java -jar "$RUNNER_TEMP/seismo-bin/seismo.jar" diff --repo "$GITHUB_WORKSPACE" \
           --base "$BASE_SHA" --head "$HEAD_SHA" --out "$RUNNER_TEMP/seismo-out" --goal "$GOAL" \
           --maven-args "$MAVEN_ARGS_APP" --fail-on "$FAIL_ON" --base-java-home "$base_jh" \
-          --head-java-home "$head_jh" "${repeat[@]}" "${gate[@]}"
+          --head-java-home "$head_jh" "${repeat[@]}" "${gate[@]}" "${cache[@]}"
         code=$?
         set -e
+        # a baseline to save: one this run stored (not a restored one; a failed base build is never stored)
+        if [ "$CACHE_BASELINE" = "true" ] && [ -f "$RUNNER_TEMP/seismo-baseline/baseline.json" ] \
+          && [ ! -f "$RUNNER_TEMP/seismo-out/baseline-used.json" ]; then
+          echo "save-baseline=true" >> "$GITHUB_OUTPUT"
+        fi
         echo "code=$code" >> "$GITHUB_OUTPUT"
         echo "seismo exit code: $code"
         # which pull request this is, for the comment job (which checks it against the API)
@@ -156,8 +246,15 @@ runs:
           cat "$RUNNER_TEMP/seismo-out/report.md" >> "$GITHUB_STEP_SUMMARY"
         fi
 
+    - uses: actions/cache/save@v4
+      if: ${{ steps.diff.outputs.save-baseline == 'true' || steps.warm.outputs.save-baseline == 'true' }}
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/seismo-baseline
+        key: ${{ steps.cachekey.outputs.key }}
+
     - uses: actions/upload-artifact@v7
-      if: ${{ always() }}
+      if: ${{ always() && inputs.mode == 'diff' }}
       with:
         name: seismo-report
         path: |
@@ -169,7 +266,7 @@ runs:
         retention-days: 30
 
     - uses: actions/upload-artifact@v7
-      if: ${{ always() && inputs.upload-raw == 'true' }}
+      if: ${{ always() && inputs.mode == 'diff' && inputs.upload-raw == 'true' }}
       with:
         name: seismo-raw-observations
         path: |
@@ -180,6 +277,7 @@ runs:
         retention-days: 7
 
     - name: Check result
+      if: ${{ inputs.mode == 'diff' }}
       shell: bash
       env:
         CODE: ${{ steps.diff.outputs.code }}

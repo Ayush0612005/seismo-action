@@ -155,6 +155,9 @@ final class CheckCommand {
         line(s, coverage(root));
         line(s, tests(root));
         line(s, dependencies(root));
+        // F7: titles from the bundled catalog, by id; with counted findings the comment below already says it
+        String known = inconclusive || active > 0 ? null : KnownChanges.line(root);
+        line(s, known == null ? null : known + " (accepted or ignored by config).");
         line(s, cost(root));
         if (inconclusive || active > 0) {
             String comment = CommentCommand.render(root, runUrl, MAX_SUMMARY - s.length() - 500);
@@ -240,12 +243,23 @@ final class CheckCommand {
                 RoundingMode.DOWN).stripTrailingZeros().toPlainString();
         StringBuilder l = new StringBuilder("Coverage: ").append(ex).append(" of ").append(reg)
                 .append(" registered endpoints called (").append(pct).append("%)");
+        String trend = Uncovered.trend(c);
+        if (trend != null) {
+            l.append(", ").append(trend);
+        }
         Long min = num(c, "minimum");
         if (min != null) {
             l.append("; required ").append(min).append("%: ")
                     .append(Boolean.TRUE.equals(c.get("passed")) ? "reached" : "**not reached**");
         }
-        return l.append('.').toString();
+        l.append('.');
+        String never = Uncovered.neverCalled(reg, ex);
+        if (never != null && ex < reg) { // F3
+            String top = Uncovered.top(Uncovered.read(root), 3, n -> safe(n.replaceAll("[^A-Za-z0-9_$]", ""), 60));
+            l.append(' ').append(Character.toUpperCase(never.charAt(0))).append(never.substring(1))
+                    .append(top == null ? "" : "; " + top).append('.');
+        }
+        return l.toString();
     }
 
     static String tests(Map<String, Object> root) {
@@ -304,6 +318,12 @@ final class CheckCommand {
         }
         List<String> parts = new ArrayList<>();
         long total = 0;
+        String cached = Baseline.line(root);
+        if (cached != null) { // F5: A and A′ were not run here; their time was spent once, when the baseline was stored
+            Long sec = num(Json.object(env.get("B")), "durationSeconds");
+            return sec == null ? cached + "." : "CI time: Seismo's test runs took about " + minutes(sec)
+                    + " (B only). " + cached + ".";
+        }
         for (String side : List.of("A", "A2", "B")) {
             Long sec = num(Json.object(env.get(side)), "durationSeconds");
             if (sec != null) {

@@ -1,0 +1,63 @@
+{
+  "schema": "seismo.known-changes/v1",
+  "entries": [
+    {
+      "id": "spring-framework-7-cors-vary",
+      "title": "Spring Framework 7 adds Vary: Origin only when a CORS configuration applies",
+      "why": "In 6.2, DefaultCorsProcessor added Vary: Origin, Access-Control-Request-Method and Access-Control-Request-Headers to every response it processed. In 7.0 it returns first when no CORS configuration applies to the request, so those responses carry no Vary. It matters to a shared cache only for responses that really vary by Origin.",
+      "source": "https://github.com/spring-projects/spring-framework/blob/v7.0.3/spring-web/src/main/java/org/springframework/web/cors/DefaultCorsProcessor.java",
+      "artifact": "org.springframework:spring-web",
+      "crosses": 7,
+      "match": {
+        "category": "header",
+        "kind": "removed",
+        "path": "vary",
+        "before": "(?i)origin|access-control-request"
+      }
+    },
+    {
+      "id": "spring-framework-7-no-resource-message",
+      "title": "Spring Framework 7 names the request in the \"No static resource\" message",
+      "why": "NoResourceFoundException's message is \"No static resource X for request 'Y'.\" in 7.0 (\"No static resource X.\" in 6.2). The default ProblemDetail detail is unchanged; the response changes where an error handler copies the exception message.",
+      "source": "https://github.com/spring-projects/spring-framework/blob/v7.0.3/spring-webmvc/src/main/java/org/springframework/web/servlet/resource/NoResourceFoundException.java",
+      "artifact": "org.springframework:spring-webmvc",
+      "crosses": 7,
+      "match": {
+        "category": "body",
+        "kind": "value",
+        "before": "^\"?No static resource .+\\.\"?$",
+        "after": "^\"?No static resource .+ for request '.*'\\.\"?$"
+      }
+    },
+    {
+      "id": "jackson-3-utc-z",
+      "title": "Jackson 3 writes dates at offset zero with Z instead of +00:00",
+      "why": "Spring Boot 4 serializes JSON with Jackson 3, which writes a java.util.Date at offset zero as ...Z where Jackson 2 wrote ...+00:00 (for example the timestamp of Boot's default error response, a java.util.Date). Both are ISO-8601; a client that parses the text strictly, or compares it as a string, may differ.",
+      "source": "https://github.com/FasterXML/jackson-databind/issues/2643",
+      "artifact": "tools.jackson.core:jackson-databind",
+      "crosses": 3,
+      "match": {
+        "category": "body",
+        "kind": "format",
+        "before": "\\+00:?00\"?$",
+        "after": "Z\"?$"
+      }
+    },
+    {
+      "id": "spring-security-7-resource-metadata",
+      "title": "Spring Security 7 adds resource_metadata to the Bearer challenge",
+      "why": "In 7.0, BearerTokenAuthenticationEntryPoint adds a resource_metadata parameter (an absolute URL of the OAuth 2.0 protected resource metadata endpoint, RFC 9728) to the WWW-Authenticate: Bearer header of a 401; 6.5 did not. Matched only when removing that parameter gives the old header back exactly.",
+      "source": "https://github.com/spring-projects/spring-security/blob/7.0.0/oauth2/oauth2-resource-server/src/main/java/org/springframework/security/oauth2/server/resource/web/BearerTokenAuthenticationEntryPoint.java",
+      "artifact": "org.springframework.security:spring-security-oauth2-resource-server",
+      "crosses": 7,
+      "match": {
+        "category": "header",
+        "kind": "value",
+        "path": "www-authenticate",
+        "before": "^Bearer",
+        "after": "resource_metadata=",
+        "strip": ",?\\s*resource_metadata=\"[^\"]*\""
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Until the public repository exists (D38) the Action lives in this private repository.
+      # The released Action (public repository, D38); @v0 follows the latest 0.x release.
       - uses: Ayush0612005/seismo-action/action@v0
         with:
           fail-on: regression

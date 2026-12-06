@@ -329,6 +329,7 @@ final class Report {
         }
         root.put("upgrades", ups);
         root.put("uncovered", new ArrayList<Object>(uncovered(b)));
+        root.put("uncoveredByController", Uncovered.json(b)); // F3
         List<Object> list = new ArrayList<>();
         List<String> ids = Evidence.ids(r.findings());
         for (int i = 0; i < r.findings().size(); i++) {
@@ -396,6 +397,9 @@ final class Report {
         m.put("springBoot", o.bootVersion());
         m.put("java", mf.get("java"));
         m.put("maven", mf.get("maven"));
+        if (mf.get("gradle") != null) { // F8
+            m.put("gradle", mf.get("gradle"));
+        }
         m.put("os", mf.get("os"));
         m.put("runnerImage", mf.get("image"));
         Object images = mf.get("containerImages");
@@ -563,8 +567,14 @@ final class Report {
 
         Set<String> uncovered = uncovered(b);
         if (!uncovered.isEmpty()) {
-            md.append("\n## Endpoints no test exercised (not compared)\n\n");
-            uncovered.forEach(u -> md.append("- `").append(u).append("`\n"));
+            md.append("\n## Endpoints no test exercised (not compared)\n\n")
+                    .append(Uncovered.neverCalled(b.endpoints().size(), b.endpoints().size() - uncovered.size()))
+                    .append(", so a \"no change\" says nothing about ").append(uncovered.size() == 1 ? "it" : "them")
+                    .append(".\n");
+            for (Map.Entry<String, List<String>> g : Uncovered.byController(b).entrySet()) {
+                md.append("\n**").append(g.getKey()).append("** (").append(g.getValue().size()).append(")\n\n");
+                g.getValue().forEach(u -> md.append("- `").append(u).append("`\n"));
+            }
         }
         md.append("\n---\nSeismo compares only the behavior your existing tests exercise. ")
                 .append("\"No differences\" never means \"safe to merge\".\n");

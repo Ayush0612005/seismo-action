@@ -16,7 +16,8 @@ It is for Spring MVC apps built with Maven, and it is most useful on dependency 
 - **Dependencies first.** The check and the comment name the upgrade and count what moved: "Spring Boot 4.1.1 →
   4.2.0 and 3 more upgrades … 202 dependencies changed (180 transitive)"; `report.html` lists every one.
 - **Keep what you learn.** For each change, the report gives the assertion that pins the old behavior, to paste
-  into the test that made the call, or the `.seismo.yml` rule that accepts the change.
+  into the test that made the call, or the `.seismo.yml` rule that accepts the change. `seismo tests --snapshot`
+  writes plain JUnit snapshot tests of everything the baseline returned, to keep in your repository.
 
 > **Status (5 Dec 2026): early testing.** It works end to end on real apps (below), but it has not been used by
 > anyone outside the project yet. Exactly what is tested: [docs/support-matrix.md](docs/support-matrix.md).
@@ -62,7 +63,9 @@ Each run also uploads `report.html`: every finding with its full values, the evi
 Testing Seismo for us? Start with [TESTING.md](TESTING.md): what to try and what to tell us.
 
 To try it on your machine first: `java -jar seismo.jar doctor --repo <path>` runs your tests once and shows what
-Seismo can see; `java -jar seismo.jar help` lists the commands.
+Seismo can see; `java -jar seismo.jar help` lists the commands. Before pushing, `seismo diff --quick` runs the base
+once instead of twice (faster, marked lower confidence), and `seismo explain --out <dir> --id <finding-id>` explains
+one finding in plain language: what changed, why it might matter, the likely cause and three ways out.
 
 ## How it works
 
@@ -73,7 +76,10 @@ Seismo can see; `java -jar seismo.jar help` lists the commands.
 3. Each finding is labelled **regression** (a test or a status got worse), **potentially breaking** (removed field,
    changed type or format, other status changes), **changed**, or **inconclusive** (could not be judged). Values are
    redacted before anything is written.
-4. The check fails on regressions by default (`fail-on`). Nothing is ever accepted automatically; `.seismo.yml` on
+4. Findings that match a documented change of an upgrade in the pull request (for example Spring Framework 7 no
+   longer adding `Vary: Origin` without a CORS configuration) are marked as known upgrade changes, with the reason
+   and a source link. They still count.
+5. The check fails on regressions by default (`fail-on`). Nothing is ever accepted automatically; `.seismo.yml` on
    your base branch can ignore or accept specific findings.
 
 Seismo is deterministic and contains no AI. It has no server and sends no telemetry: everything runs on your CI
@@ -97,8 +103,10 @@ no test calls are listed as uncovered.
 and none should. Seismo checks what the tests did not set out to check, on the pull requests where that matters
 most: upgrades and refactors. Where a change matters to you, the report gives the assertion to add.
 
-**Will it slow down CI?** It runs your tests three times (base twice, head once). The check summary shows the CI time
-Seismo's runs took. Run it on dependency pull requests only if that is too much.
+**Will it slow down CI?** It runs your tests three times (base twice, head once). The base runs are cached by
+merge-base, so a pull request pushed again, or any pull request opened on a commit the optional warm workflow has
+already run, builds only its head ([install guide, section 6](docs/install.md)). The check summary shows the CI time
+Seismo's runs took.
 
 **Does it send my code or responses anywhere?** No. It runs on your runner; outputs are the redacted report
 artifact, one comment and one check ([install guide, "Data handling"](docs/install.md#data-handling)).
@@ -109,14 +117,15 @@ artifact, one comment and one check ([install guide, "Data handling"](docs/insta
 many endpoints they called. Set `min-coverage` so that an upgrade the tests barely exercise is never green.
 
 **What if I stop using Seismo?** Nothing to remove from your code. The assertions it suggested are ordinary MockMvc or
-JUnit statements in your own tests.
+JUnit statements in your own tests, and `seismo tests --snapshot` turns the last baseline into plain JUnit
+snapshot tests that run without Seismo.
 
 ## Limits
 
-- Maven only (no Gradle); Spring MVC only (no WebFlux); GitHub-hosted Ubuntu runners.
+- Maven or Gradle (Gradle tested on one Kotlin app); Spring MVC only (no WebFlux); GitHub-hosted Ubuntu runners.
 - Only what your tests exercise over HTTP. `MockMvcBuilders.standaloneSetup(...)` tests are not observed. Outbound
   HTTP calls, database queries and messaging are not observed. Request bodies are captured but not compared.
-- Three test runs per pull request: expect about three times your test time.
+- Three test runs per pull request: expect about three times your test time, or one time with a cached baseline.
 - Parallel test execution makes the comparison inconclusive.
 
 More: [docs/install.md](docs/install.md) ("Known limits") and [docs/support-matrix.md](docs/support-matrix.md).

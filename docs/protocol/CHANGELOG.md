@@ -31,6 +31,9 @@ One record per line of `observations.jsonl`. Record fields are `schema`, `kind`,
   as open enums. Any other string is still valid.
 - 6 Dec 2026 (F1a): `dep.resolved` value `direct` (boolean, optional): whether the project declares the artifact
   itself (`seismo run` lists dependencies a second time with `-DexcludeTransitive=true`). Absent in older records.
+- 6 Dec 2026 (B, `seismo tests --snapshot`): `http.exchange` value `requestParams` (optional object of string
+  lists): the request parameters (query and form, including MockMvc `.param(...)`), with the values of names like
+  password, secret, token or key written as `<redacted>`. Written only when there are parameters.
 
 ## manifest v1
 
@@ -43,6 +46,8 @@ Its `protocol` value is the observation version (`seismo.observation/v1`).
 - 4 Dec 2026 (step 1c): the known values of `runner`, `label` and `build` are listed as open enums. Fix:
   `command[0]` is the executable's file name only (`mvn.cmd`, `mvn`). An absolute `--mvn` path was recorded as
   given, which put a local path into the artifact. Format unchanged.
+- 6 Dec 2026 (F8): `runner` known value `java-gradle`; optional `gradle` (the Gradle version line) on Gradle
+  builds, where `maven` is null. `command` names the init script by file name only (`-I seismo-init-B.gradle`).
 
 ## findings v1
 
@@ -75,6 +80,18 @@ Its `protocol` value is the observation version (`seismo.observation/v1`).
   `dependencyChanges` item `direct` (boolean or null). All optional.
 - 6 Dec 2026 (F1b): `coverage` fields `percent` (number), `minimum` (the `--min-coverage` gate, integer or null)
   and `passed` (boolean or null). Optional. Exit code 1 now also means coverage below `--min-coverage`.
+- 6 Dec 2026 (F3): `uncoveredByController` (`controller`, `endpoints`): the uncovered endpoints grouped by the
+  controller that handles them. Optional.
+- 6 Dec 2026 (F5): `baseline` (`cached`, `mergeBase`, `savedSeconds`): present when the base runs were
+  reused from a cached baseline (`seismo diff --baseline-dir`). Optional.
+- 6 Dec 2026 (F7): finding `known` (`id`, `title`, `why`, `source`): the known-changes catalog entry the
+  finding matches; label and exit code unchanged. Root `knownChanges` (the same fields plus `findings`, the
+  number matched): absent when nothing matched. Both optional. Readers that print them use the id to look the text
+  up in their own catalog.
+- 6 Dec 2026 (F6): root `quick` (true when `seismo diff --quick` ran the base once; the verdict says so).
+  Absent otherwise. Optional.
+- 6 Dec 2026 (F8): `environment` side `gradle` (the Gradle version line), present on Gradle builds only, where
+  `maven` is null. Optional.
 
 ## config v1
 

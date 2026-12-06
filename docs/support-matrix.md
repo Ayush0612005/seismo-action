@@ -22,8 +22,9 @@ built, or out of scope.
 | GitHub-hosted Ubuntu runners | Tested | Actions runs 46844718512, 46848980126 |
 | Windows / macOS runners | Not tested | |
 | Spring Boot below 3.5 | One data point, not a support claim: yas baseline on Boot 3.3.5 captured normally (run 47268271828) | |
-| Gradle | Not supported (D20, postponed by D28) | |
-| Kotlin, other JVM languages | Not tested | |
+| Gradle (F8, 6 Dec 2026): wrapper or `--gradle`, init script, no edits to the build | Tested on 1 app: spring-petclinic-kotlin, Gradle 8.11, 9.3.1, 9.8.0 and 9.9.2, 3 pairs judged on Actions (run 47642358353). Multi-module Gradle and Android not tested | `GradleBuildTest`, f8.md |
+| Kotlin | Tested on 1 app (spring-petclinic-kotlin, MockMvc tests, Gradle Kotlin DSL) | f8.md |
+| Other JVM languages | Not tested | |
 | Non-JVM ecosystems | Not supported | |
 
 ## How tests reach the app
@@ -86,8 +87,12 @@ unexercised endpoints are listed as `uncovered`. In product-facing text, the imp
 | Headline and dependency changes (F1a, 6 Dec 2026): the upgrade and the main observed change, or "No response changes in X of Y endpoints called (N tests)"; "N dependencies changed (M transitive)" and named upgrades | Unit-tested; headlines read correctly on the 28 stored corpus comparisons. Direct vs transitive needs observations from this version (older runs show the total only). **Not yet on Actions** (Note, 6 Dec 2026, later: verified on Actions in F1e, see f1.md.) | `UpgradeHeadlineTest`, feature-program.md |
 | Coverage gate `min-coverage` (F1b) | Unit-tested (exact comparison, exit 1 below the gate). **Not yet on Actions** (Note, 6 Dec 2026, later: verified on Actions in F1e, see f1.md.) | `CoverageGateTest`, `ActionWorkflowTest` |
 | "Seismo verdict" check run, gate on/off, always ended (F1c, D40) | Unit-tested for every conclusion, including a failed, timed-out or cancelled run and a missing, invalid or foreign artifact. **Not yet on Actions** (the check-runs API call and jq are verified in F1e) (Note, 6 Dec 2026, later: verified on Actions in F1e, see f1.md.) | `CheckCommandTest`, `ActionWorkflowTest` |
-| Automerge with Renovate or Dependabot behind the required "Seismo verdict" check (F1d) | Documented ([install.md](install.md), section 5) with example files. **Not yet tried end to end** (F1e) (Note, 6 Dec 2026, later: branch protection and auto-merge are not available on private repositories of a free account; the end-to-end check moves to the public demo, F4) | `action/examples/renovate.json`, `action/examples/dependabot-automerge.yml` |
-| "Lock it in" (F2, 6 Dec 2026): `seismo tests --out <dir>` writes `lock-in.md`; report.html shows the same per finding. A MockMvc `.andExpect(...)` line, and for real-server tests a `JsonPathExpectationsHelper` statement on the body; redacted values never appear, timestamps pin their exact format; an assertion is offered only if it fails on the head value | Unit-tested; on Actions (F2c): the generated statement, pasted unchanged into the demo app, compiles and passes on Spring Boot 3.5.15 and fails on 4.2.0. Snapshot export (B) **not built**. Status and header checks for real-server tests are a `status` comparison only (no header form) | `LockInTest`, `ReportHtmlTest`, f2.md |
+| Automerge with Renovate or Dependabot behind the required "Seismo verdict" check (F1d) | Documented ([install.md](install.md), section 5) with example files. **Not yet tried end to end** (F1e) (Note, 6 Dec 2026, later: branch protection and auto-merge are not available on private repositories of a free account; the end-to-end check moves to the public demo, F4) (Note, 6 Dec 2026, F4: **tested end to end with Dependabot** on the public `Ayush0612005/seismo-demo`: a patch upgrade with no response change was merged by GitHub behind the required check (PR 2); a major upgrade that did not compile was not (PR 1). Renovate not tried, see f4.md) | `action/examples/renovate.json`, `action/examples/dependabot-automerge.yml` |
+| "Lock it in" (F2, 6 Dec 2026): `seismo tests --out <dir>` writes `lock-in.md`; report.html shows the same per finding. A MockMvc `.andExpect(...)` line, and for real-server tests a `JsonPathExpectationsHelper` statement on the body; redacted values never appear, timestamps pin their exact format; an assertion is offered only if it fails on the head value | Unit-tested; on Actions (F2c): the generated statement, pasted unchanged into the demo app, compiles and passes on Spring Boot 3.5.15 and fails on 4.2.0. Snapshot export (B) **not built**. (Note, 6 Dec 2026, later: built, see the next row.) Status and header checks for real-server tests are a `status` comparison only (no header form) | `LockInTest`, `ReportHtmlTest`, f2.md |
+| Snapshot export (B, 6 Dec 2026): `seismo tests --snapshot` writes plain JUnit classes from the baseline's raw observations, one per test class, replaying each test's calls in order through MockMvc (status, content type, JSON body; timestamps and UUIDs by pattern, values that differed between A and A′ by existence); calls whose credentials were redacted are `@Disabled` with the reason | Unit-tested; demo app: 3 classes, 7 tests generated, compile and pass next to the originals (Boot 3.5). Not tried on an app with authentication, mock beans or containers | `SnapshotsTest`, b-snapshot.md |
+| Cached baseline (F5, 6 Dec 2026): `cache-baseline` input and a `mode: warm` workflow on push to main; exact cache key (runner image, merge base, jar SHA-256, JDK, goal, build arguments, repeat); a restored baseline skips A and A′; coverage trend vs the base | Unit-tested; on Actions (private demo PR 9): a miss stored the baseline, the next push restored it and ran B only (1 min 40 s → 55 s, same verdict) | `BaselineTest`, `ActionWorkflowTest`, f5.md |
+| `seismo explain` and `diff --quick` (F6, 6 Dec 2026): one finding in plain words (what changed, why it may matter, likely cause, how sure, ways out); `--quick` skips the repeat run and says so in the verdict; never used in CI | Unit-tested; read on real sample app findings | `ExplainCommandTest`, `ActionWorkflowTest`, f6.md |
+| Known-changes catalog (F7, 6 Dec 2026): 4 Spring Boot 3 → 4 entries, matched only when the pull request upgrades the artifact across the major version; shown with a source link, still counted | Unit-tested; corpus: 148 of 153 sample app findings and the petclinic timestamp explained, no match without an upgrade; on Actions (private demo PR 11) | `KnownChangesTest`, f7.md |
 | Install guide | Written; **not yet tried by someone new** | [install.md](install.md) |
 | Demo app `demo/library-api` (3 test styles; Boot 3.5 → 4 upgrade and feature pull requests) | Sources only; **no repository yet** (owner's decision). Local `seismo diff`: upgrade gives 1 potentially breaking finding (error-page `timestamp` format, Jackson 2 → 3), feature gives 1 `call added`; fresh `seismo doctor` equals side A | step-2e.md |
 
@@ -107,9 +112,12 @@ unexercised endpoints are listed as `uncovered`. In product-facing text, the imp
 
 ## Not implemented (do not claim)
 
-known-changes catalog ("explained"); accepted and test-updated labels;
-customer GitHub Action, PR comments, checks and auto-merge gate; cached baseline;
-history; consumer impact; any AI feature; any hosted service.
+accepted and test-updated labels; history; consumer impact; any AI feature; any hosted service.
+
+(Note, 6 Dec 2026: the known-changes catalog (F7), the customer GitHub Action with comments, checks and the
+auto-merge gate (step 2c, F1, F4) and the cached baseline (F5) were built and moved out of this list; see the rows
+above and `docs/build/f5.md`, `f6.md`, `f7.md`. A known change is shown as explained but is still counted: no
+finding is accepted automatically.)
 
 ## Performance
 

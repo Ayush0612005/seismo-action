@@ -304,6 +304,35 @@
         }
       }
     },
+    "uncoveredByController": {
+      "description": "F3 (6 Dec 2026): the uncovered endpoints grouped by the controller class (simple name) that handles them, the largest group first; \"(controller not recorded)\" when the mapping names none. Optional.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "controller": { "type": "string" },
+          "endpoints": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "quick": {
+      "description": "F6 (6 Dec 2026): true when seismo diff --quick ran the base once; findings carry lower confidence. Absent otherwise. Optional.",
+      "type": "boolean"
+    },
+    "knownChanges": {
+      "description": "F7 (6 Dec 2026): the catalog entries matched in this comparison, each with its number of findings. Absent when none. Optional.",
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "baseline": {
+      "description": "F5 (6 Dec 2026): present when the base runs (A, A2) were reused from a cached baseline instead of run: cached, the merge-base they ran on, and the seconds they took when stored. Optional.",
+      "type": "object",
+      "properties": {
+        "cached": { "type": "boolean" },
+        "mergeBase": { "type": ["string", "null"] },
+        "savedSeconds": { "type": ["integer", "null"] }
+      }
+    },
     "uncovered": {
       "description": "Endpoints registered on B that no exchange exercised, sorted (step 2b); absent in older artifacts.",
       "type": "array",
@@ -546,6 +575,10 @@
         },
         "policy": {
           "$ref": "#/$defs/policy"
+        },
+        "known": {
+          "description": "F7 (6 Dec 2026): the known-changes catalog entry this finding matches (id, title, why, source). The label and the exit code are unchanged. Optional.",
+          "type": ["object", "null"]
         }
       }
     },
@@ -623,6 +656,13 @@
           ]
         },
         "maven": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gradle": {
+          "description": "F8 (6 Dec 2026): the Gradle version line of a Gradle build; absent for Maven. Optional.",
           "type": [
             "string",
             "null"

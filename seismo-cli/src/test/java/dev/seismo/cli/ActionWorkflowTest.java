@@ -154,7 +154,7 @@ class ActionWorkflowTest {
     @Test
     void noInputOrEventValueIsExpandedInsideAScript() throws Exception {
         for (String f : List.of("action.yml", "comment/action.yml", "examples/seismo.yml",
-                "examples/seismo-comment.yml")) {
+                "examples/seismo-comment.yml", "examples/seismo-warm.yml")) {
             for (Map<String, Object> s : steps(yaml(ACTION.resolve(f)))) {
                 if (s.get("run") instanceof String r) {
                     assertFalse(r.contains("${{"), f + ": use env, not ${{ }} in a script: " + r);
@@ -175,7 +175,8 @@ class ActionWorkflowTest {
             assertTrue(line.strip().matches(".*/seismo-out/(report\\.html|report\\.md|findings\\.json|pr\\.json)"),
                     line);
         }
-        assertEquals("${{ always() && inputs.upload-raw == 'true' }}", uploads.get(1).get("if"));
+        assertEquals("${{ always() && inputs.mode == 'diff' && inputs.upload-raw == 'true' }}",
+                uploads.get(1).get("if"));
         Map<String, Object> inputs = (Map<String, Object>) action.get("inputs");
         assertEquals("false", ((Map<String, Object>) inputs.get("upload-raw")).get("default"));
         assertEquals("warn", ((Map<String, Object>) inputs.get("inconclusive")).get("default"));
@@ -195,8 +196,8 @@ class ActionWorkflowTest {
         assertEquals("", ((Map<String, Object>) inputs.get("head-jdk")).get("default"));
         String text = Files.readString(ACTION.resolve("action.yml"));
         assertTrue(text.contains("pom_jdk \"$merge_base\"") && text.contains("pom_jdk \"$HEAD_SHA\""), text);
-        // setup-java and the diff step use the resolved versions, not the raw inputs
-        assertEquals(2, text.split("steps\\.inputs\\.outputs\\.base-jdk", -1).length - 1, text);
+        // setup-java, the cache key, warm and diff use the resolved versions, not the raw inputs
+        assertEquals(4, text.split("steps\\.inputs\\.outputs\\.base-jdk", -1).length - 1, text);
         assertEquals(2, text.split("steps\\.inputs\\.outputs\\.head-jdk", -1).length - 1, text);
         String example = Files.readString(ACTION.resolve("examples/seismo.yml"));
         assertFalse(example.contains("base-jdk") || example.contains("head-jdk"), "the example sets no JDK");
@@ -215,5 +216,52 @@ class ActionWorkflowTest {
         assertTrue(text.contains("gate=(--min-coverage \"$MIN_COVERAGE\")"), text);
         assertTrue(text.contains("\"${gate[@]}\""), text);
         assertFalse(text.contains("--min-coverage ${{"), "never interpolated into the script");
+    }
+
+    @Test
+    void quickModeIsNeverUsedInCi() throws Exception {
+        // F6: --quick skips A′ and gives more false alarms; it is for the local developer loop only
+        for (String f : List.of("action.yml", "examples/seismo.yml", "examples/seismo-warm.yml")) {
+            assertFalse(Files.readString(ACTION.resolve(f)).contains("--quick"), f);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theBaselineCacheUsesExactKeysAndSavesOnlyABaselineThisRunBuilt() throws Exception {
+        // F5: no restore-keys (a baseline of another merge-base is never restored), the key covers the merge-base,
+        // runner image, Seismo jar and settings, and a restored or failed baseline is not saved again
+        Map<String, Object> action = yaml(ACTION.resolve("action.yml"));
+        Map<String, Object> inputs = (Map<String, Object>) action.get("inputs");
+        assertEquals("true", ((Map<String, Object>) inputs.get("cache-baseline")).get("default"));
+        assertEquals("diff", ((Map<String, Object>) inputs.get("mode")).get("default"));
+        List<Map<String, Object>> steps = steps(action);
+        List<Map<String, Object>> restore = steps.stream().filter(s -> uses(s, "actions/cache/restore@")).toList();
+        List<Map<String, Object>> save = steps.stream().filter(s -> uses(s, "actions/cache/save@")).toList();
+        assertEquals(1, restore.size());
+        assertEquals(1, save.size());
+        Map<String, Object> with = (Map<String, Object>) restore.get(0).get("with");
+        assertFalse(with.containsKey("restore-keys"), "exact keys only");
+        assertEquals("${{ steps.cachekey.outputs.key }}", with.get("key"));
+        assertEquals(with.get("key"), ((Map<String, Object>) save.get(0).get("with")).get("key"));
+        assertFalse(steps.stream().anyMatch(s -> uses(s, "actions/cache@")), "no combined restore and save");
+        String text = Files.readString(ACTION.resolve("action.yml"));
+        assertTrue(text.contains("seismo-baseline-v1-${ImageOS:-os}-${ImageVersion:-img}-$MERGE_BASE-$settings"),
+                text);
+        assertTrue(text.contains("sha256sum \"$RUNNER_TEMP/seismo-bin/seismo.jar\""), "the jar is in the key");
+        assertTrue(text.contains("[ ! -f \"$RUNNER_TEMP/seismo-out/baseline-used.json\" ]"),
+                "a restored baseline is not saved again");
+        assertTrue(text.indexOf("actions/cache/restore@") < text.indexOf("name: seismo diff"));
+        assertTrue(text.indexOf("name: seismo diff") < text.indexOf("actions/cache/save@"));
+        // warm runs only on trusted events, never on pull requests, and never uploads or judges
+        assertTrue(text.contains("^(push|workflow_dispatch|schedule)$"), text);
+        Map<String, Object> warm = yaml(ACTION.resolve("examples/seismo-warm.yml"));
+        assertFalse(((Map<String, Object>) warm.get("on")).containsKey("pull_request"), "warm never runs PR code");
+        assertEquals(Map.of("contents", "read"), warm.get("permissions"));
+        for (Map<String, Object> s : steps) {
+            if (uses(s, "actions/upload-artifact@") || "Check result".equals(s.get("name"))) {
+                assertTrue(String.valueOf(s.get("if")).contains("inputs.mode == 'diff'"), String.valueOf(s));
+            }
+        }
     }
 }

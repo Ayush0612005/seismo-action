@@ -4,6 +4,7 @@ import dev.seismo.cli.Finding.Label;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 /**
  * Seismo CLI.
@@ -44,11 +45,18 @@ public final class Main {
             HTTP behavior that changed, even when every test passes.
 
             Commands:
-              diff     --repo <path> --base <ref> --head <ref> --out <dir> [--no-repeat] [--fail-on regression]
-                       [--min-coverage <percent>]
-                       [--base-java-home <dir>] [--head-java-home <dir>] [--goal test] [--maven-args "..."]
-                       [--mvn mvn]
+              diff     --repo <path> --base <ref> --head <ref> --out <dir> [--no-repeat | --quick]
+                       [--fail-on regression] [--min-coverage <percent>] [--baseline-dir <dir>]
+                       [--base-java-home <dir>] [--head-java-home <dir>] [--goal test] [--build-args "..."]
+                       [--mvn mvn] [--gradle gradle]
                        Runs the base twice (A, A') and the head once (B) and compares them. The usual command.
+                       Maven with a root pom.xml, else Gradle (Groovy or Kotlin DSL; the project's gradlew when it
+                       has one). --build-args (alias --maven-args) go to either.
+                       --quick: the base runs once; findings are marked lower confidence (local use, not CI).
+                       --baseline-dir: reuse the base runs stored there for the same merge-base and settings,
+                       or store them (cached baseline).
+              warm     --repo <path> --rev <ref> --out <dir> --baseline-dir <dir> [--no-repeat] [--java-home <dir>]
+                       Runs and stores only the baseline of <ref> (for a cache warm-up on pushes to main).
               doctor   --repo <path> [--rev HEAD] [--out seismo-doctor] [--goal test]
                        Preflight: one test run with capture; shows what Seismo can observe in this project.
               compare  --base <dir>/A [--base-repeat <dir>/A2] --candidate <dir>/B --out <dir>
@@ -58,6 +66,9 @@ public final class Main {
                        Runs one side.
               show     --out <dir> --id <finding-id>
                        One finding with the raw records it cites.
+              explain  --out <dir> --id <finding-id>
+                       One finding in plain language: what changed, why it might matter, the likely cause, how
+                       sure Seismo is, and three ways out (fix, lock it in, accept). Rules, not AI.
               report   --out <dir>      Rebuilds report.html from <dir>/findings.json.
               comment  --out <dir> [--run-url <url>]
                        Writes <dir>/comment.md for a pull request comment (exit 4: nothing to post).
@@ -66,6 +77,16 @@ public final class Main {
                        Writes the "Seismo verdict" check run (conclusion, title, summary) as JSON.
               tests    --out <dir> [--id <finding-id>,...]
                        Writes <dir>/lock-in.md: assertions that pin the baseline, per test (lock it in).
+              tests    --out <dir> --uncovered [--package <java.package>] [--dest <dir>]
+                       Writes skeleton MockMvc tests for endpoints no test calls, one class per controller
+                       (default <dir>/uncovered-tests). Never overwrites a file.
+              tests    --out <dir> --snapshot [--package <java.package>] [--dest <dir>]
+                       Writes plain JUnit snapshot tests from the baseline's raw observations (<dir>/A):
+                       one class per test class, replaying each test's calls and asserting status, content
+                       type and JSON body (default <dir>/snapshot-tests). No Seismo dependency.
+              audit-report --out <dir> [--client <name>] [--date <yyyy-mm-dd>]
+                       Writes <dir>/audit-report.md: the written summary of an upgrade audit (what was
+                       compared, each change with its likely cause and ways out, what was not checked).
               audit    --out <dir>      Leak audit of the reports in <dir> (exit 1 on a hit).
               help, version
 
@@ -112,7 +133,10 @@ public final class Main {
                     a.get("config", null) == null ? null : Path.of(a.get("config", null)),
                     CoverageGate.parse(a.get("min-coverage", null)));
             case "diff" -> diff(a);
+            case "warm" -> warm(a);
             case "show" -> ShowCommand.run(a);
+            case "explain" -> ExplainCommand.run(a);
+            case "audit-report" -> AuditReportCommand.run(a);
             case "report" -> ReportCommand.run(a);
             case "comment" -> CommentCommand.run(a);
             case "check" -> CheckCommand.run(a);
@@ -244,17 +268,41 @@ public final class Main {
         }
         Files.createDirectories(out);
         String findingsJson = Report.findingsJson(verdict, exit, r, a, a2, b, policy, minCoverage);
+        Path used = out.resolve(Baseline.USED);
+        Map<String, Object> rootOut = Json.object(Json.parse(findingsJson));
+        boolean annotated = KnownChanges.annotate(rootOut) > 0; // F7: labels and exit code unchanged
+        if (Files.isRegularFile(used)) { // F5: this comparison reused a cached baseline
+            rootOut.put("baseline", Json.parse(Files.readString(used, StandardCharsets.UTF_8)));
+        }
+        boolean quick = repeat == null && Files.isRegularFile(out.resolve(QUICK));
+        if (quick) { // F6: findings of a single base run carry lower confidence
+            rootOut.put("quick", Boolean.TRUE);
+            verdict = verdict + " " + QUICK_NOTE;
+            rootOut.put("verdict", verdict);
+        }
+        if (annotated || quick || Files.isRegularFile(used)) {
+            findingsJson = Json.pretty(rootOut);
+        }
         Files.writeString(out.resolve("findings.json"), findingsJson, StandardCharsets.UTF_8);
         // report.html is built from findings.json alone, exactly as `seismo report` rebuilds it (step 2b)
         Files.writeString(out.resolve("report.html"), ReportCommand.html(findingsJson, "findings.json"),
                 StandardCharsets.UTF_8);
+        String baselineLine = Baseline.line(Json.object(Json.parse(findingsJson)));
         Files.writeString(out.resolve("report.md"), Report.markdown(verdict, r, a, a2, b, policy)
+                + (baselineLine == null ? "" : "\n" + baselineLine + ".\n")
+                + KnownChanges.markdown(Json.object(Json.parse(findingsJson)))
                 + LockIn.section(Json.object(Json.parse(findingsJson))),
                 StandardCharsets.UTF_8);
         System.out.println(verdict);
         System.out.println("report: " + out.resolve("report.md") + ", " + out.resolve("report.html"));
         return exit;
     }
+
+    /** Marker that {@code diff --quick} leaves for {@link #compare} (F6). */
+    static final String QUICK = "quick-mode.json";
+
+    static final String QUICK_NOTE = "Quick mode: the base ran once (no A′), so noise cannot be told apart; "
+            + "lower confidence, not for CI.";
 
     static int diff(Args a) throws Exception {
         Path repo = Path.of(a.required("repo")).toAbsolutePath().normalize();
@@ -274,14 +322,55 @@ public final class Main {
         Policy policy = basePolicy(repo, mergeBase, headSha);
         String baseJava = a.get("base-java-home", a.get("java-home", null));
         String headJava = a.get("head-java-home", a.get("java-home", null));
-        RunCommand.run(RunCommand.options(a, repo, mergeBase, "A", out, baseJava));
-        boolean repeat = !a.flag("no-repeat");
-        if (repeat) {
-            RunCommand.run(RunCommand.options(a, repo, mergeBase, "A2", out, baseJava));
+        boolean quick = a.flag("quick"); // F6: local developer loop, never the CI default
+        boolean repeat = !a.flag("no-repeat") && !quick;
+        Files.createDirectories(out);
+        Files.deleteIfExists(out.resolve(Baseline.USED));
+        Files.deleteIfExists(out.resolve(QUICK));
+        if (quick) {
+            Files.writeString(out.resolve(QUICK), "{\"quick\": true}\n", StandardCharsets.UTF_8);
         }
+        runBaseline(a, repo, mergeBase, out, baseJava, repeat);
         RunCommand.run(RunCommand.options(a, repo, headSha, "B", out, headJava));
         return compare(out.resolve("A"), repeat ? out.resolve("A2") : null, out.resolve("B"), out,
                 a.get("fail-on", "regression"), policy, minCoverage);
+    }
+
+    /**
+     * The base runs A (and A′), or with {@code --baseline-dir} a stored baseline of the same key (F5). A baseline is
+     * stored only when every base run built (exit 0), so a failed build is retried next time.
+     */
+    static void runBaseline(Args a, Path repo, String mergeBase, Path out, String baseJava, boolean repeat)
+            throws Exception {
+        String dir = a.get("baseline-dir", null);
+        RunCommand.Options oa = RunCommand.options(a, repo, mergeBase, "A", out, baseJava);
+        String key = dir == null ? null : Baseline.key(mergeBase, baseJava, oa, repeat);
+        if (dir != null && Baseline.restore(Path.of(dir), key, out, repeat)) {
+            System.err.println("[seismo] baseline: cached from " + mergeBase.substring(0, Math.min(10,
+                    mergeBase.length())) + " (" + dir + "); A" + (repeat ? " and A2" : "") + " not run");
+            return;
+        }
+        int code = RunCommand.run(oa);
+        if (repeat) {
+            code = Math.max(code, RunCommand.run(RunCommand.options(a, repo, mergeBase, "A2", out, baseJava)));
+        }
+        if (dir != null && code == 0) {
+            Baseline.store(Path.of(dir), key, mergeBase, out, repeat);
+            System.err.println("[seismo] baseline stored in " + dir);
+        }
+    }
+
+    /** {@code seismo warm}: runs and stores the baseline of {@code --rev} only (F5 warm-up on push to main). */
+    static int warm(Args a) throws Exception {
+        Path repo = Path.of(a.required("repo")).toAbsolutePath().normalize();
+        Path out = Path.of(a.required("out")).toAbsolutePath().normalize();
+        a.required("baseline-dir");
+        Preflight.repo(repo);
+        String rev = Preflight.commit(repo, a.required("rev"), "--rev");
+        Preflight.pom(repo, rev);
+        Files.createDirectories(out);
+        runBaseline(a, repo, rev, out, a.get("base-java-home", a.get("java-home", null)), !a.flag("no-repeat"));
+        return 0;
     }
 
     /**

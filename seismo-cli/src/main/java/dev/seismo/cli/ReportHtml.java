@@ -256,11 +256,23 @@ final class ReportHtml {
             h.append("<p>Coverage: ").append(esc(covg.get("percent"))).append("% of registered endpoints called (")
                     .append(esc(covg.get("exercisedEndpointsCandidate"))).append(" of ")
                     .append(esc(covg.get("registeredEndpoints"))).append(')');
+            String trend = Uncovered.trend(covg);
+            if (trend != null) {
+                h.append(", ").append(esc(trend));
+            }
             if (covg.get("minimum") != null) {
                 h.append("; required ").append(esc(covg.get("minimum"))).append("%: ")
                         .append(Boolean.TRUE.equals(covg.get("passed")) ? "reached" : "<strong>not reached</strong>");
             }
             h.append(".</p>\n");
+        }
+        String cachedLine = Baseline.line(root);
+        if (cachedLine != null) {
+            h.append("<p class=\"muted\">").append(esc(cachedLine)).append(".</p>\n");
+        }
+        String knownLine = KnownChanges.line(root);
+        if (knownLine != null) {
+            h.append("<p>").append(esc(knownLine)).append(". They are still counted.</p>\n");
         }
         h.append("<p class=\"muted\">Exit code <strong>").append(esc(root.get("exitCode"))).append("</strong> (")
                 .append(esc(exitMeaning(root.get("exitCode")))).append("). ").append(esc(root.get("tool")))
@@ -348,11 +360,35 @@ final class ReportHtml {
         } else if (ul.isEmpty()) {
             h.append("<p>None.</p>\n");
         } else {
-            h.append("<details class=\"fold\"><summary>").append(ul.size()).append(" endpoint(s)</summary><ul>");
-            for (Object u : ul) {
-                h.append("<li><code>").append(esc(u)).append("</code></li>");
+            Map<String, Object> covU = Json.object(root.get("coverage"));
+            if (covU != null && covU.get("registeredEndpoints") instanceof Json.Num rn) {
+                long reg = Long.parseLong(rn.text());
+                // the same numbers as the check and the comment: coverage, not the list's length
+                long ex = covU.get("exercisedEndpointsCandidate") instanceof Json.Num en ? Long.parseLong(en.text())
+                        : reg - ul.size();
+                String line = Uncovered.neverCalled(reg, ex);
+                if (line != null) {
+                    h.append("<p><strong>").append(esc(line)).append("</strong>, so a \"no change\" says nothing ")
+                            .append(line.startsWith("1 of ") ? "about it.</p>\n" : "about them.</p>\n");
+                }
             }
-            h.append("</ul></details>\n");
+            Map<String, List<String>> groups = Uncovered.read(root);
+            if (groups.isEmpty()) { // findings.json from before F3
+                h.append("<details class=\"fold\"><summary>").append(ul.size()).append(" endpoint(s)</summary><ul>");
+                for (Object u : ul) {
+                    h.append("<li><code>").append(esc(u)).append("</code></li>");
+                }
+                h.append("</ul></details>\n");
+            } else {
+                for (Map.Entry<String, List<String>> g : groups.entrySet()) {
+                    h.append("<details class=\"fold\"><summary><code>").append(esc(g.getKey())).append("</code>: ")
+                            .append(g.getValue().size()).append(" endpoint(s)</summary><ul>");
+                    for (String u : g.getValue()) {
+                        h.append("<li><code>").append(esc(u)).append("</code></li>");
+                    }
+                    h.append("</ul></details>\n");
+                }
+            }
         }
         Object deps = root.get("dependencyChanges");
         h.append("<h2>Dependency changes</h2>\n");
@@ -669,7 +705,8 @@ final class ReportHtml {
     // ------------------------------------------------------------------ environment
 
     private static final String[][] ENV_ROWS = {
-        {"commit", "Commit"}, {"springBoot", "Spring Boot"}, {"java", "Java"}, {"maven", "Maven"}, {"os", "OS"},
+        {"commit", "Commit"}, {"springBoot", "Spring Boot"}, {"java", "Java"}, {"maven", "Maven"}, {"gradle", "Gradle"},
+        {"os", "OS"},
         {"runnerImage", "Runner image"}, {"containerImages", "Container images"}, {"build", "Build"},
         {"tests", "Tests (passed / total)"}, {"testClassesFailed", "Test classes that failed as a whole"},
         {"exchanges", "HTTP exchanges captured"}, {"endpointsExercised", "Endpoints exercised / registered"},
@@ -694,6 +731,10 @@ final class ReportHtml {
         }
         h.append("</tr>\n");
         for (String[] row : ENV_ROWS) {
+            if (row[0].equals("gradle") && sides.stream().allMatch(s -> Json.object(env.get(s)) == null
+                    || Json.object(env.get(s)).get("gradle") == null)) {
+                continue; // F8: the row only for Gradle builds
+            }
             h.append("<tr><th>").append(esc(row[1])).append("</th>");
             for (String s : sides) {
                 h.append("<td class=\"mono\">").append(esc(envCell(Json.object(env.get(s)), row[0]))).append("</td>");
@@ -850,6 +891,13 @@ final class ReportHtml {
             }
             h.append("</details>\n");
         }
+        Map<String, Object> known = Json.object(f.get("known"));
+        KnownChanges.Entry kc = known == null ? null : KnownChanges.byId(Json.str(known, "id"));
+        if (kc != null) { // F7: text from the bundled catalog, never from findings.json
+            h.append("<div class=\"box\"><strong>Known upgrade change</strong>: ").append(esc(kc.title()))
+                    .append(". ").append(esc(kc.why())).append(" <a href=\"").append(esc(kc.source()))
+                    .append("\" rel=\"noopener noreferrer\">Source</a>. Still counted; accept it or lock it in.</div>\n");
+        }
         Map<String, Object> p = Json.object(f.get("policy"));
         if (p == null) {
             lockIn(h, f, folded);
@@ -894,6 +942,9 @@ final class ReportHtml {
                     }
                 }
                 h.append('\n').append(esc(a.server())).append("</code></pre>\n");
+                if (a.server().contains("new ")) {
+                    h.append("<p class=\"muted\">In a Kotlin test, write it without <code>new</code>.</p>\n");
+                }
             }
         }
         if (f.get("id") != null) {

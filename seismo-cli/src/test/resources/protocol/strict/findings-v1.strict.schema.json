@@ -369,6 +369,45 @@
         "unevaluatedProperties": false
       }
     },
+    "uncoveredByController": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["controller", "endpoints"],
+        "additionalProperties": false,
+        "properties": {
+          "controller": { "type": "string", "minLength": 1 },
+          "endpoints": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
+    "quick": { "const": true },
+    "knownChanges": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "why", "source", "findings"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]{1,80}$" },
+          "title": { "type": "string", "minLength": 1 },
+          "why": { "type": "string", "minLength": 1 },
+          "source": { "type": "string", "pattern": "^https://" },
+          "findings": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "required": ["cached", "mergeBase", "savedSeconds"],
+      "additionalProperties": false,
+      "properties": {
+        "cached": { "const": true },
+        "mergeBase": { "type": "string", "pattern": "^[0-9a-f]{7,64}$" },
+        "savedSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
     "uncovered": {
       "type": "array",
       "items": {
@@ -610,6 +649,17 @@
         },
         "policy": {
           "$ref": "#/$defs/policy"
+        },
+        "known": {
+          "type": "object",
+          "required": ["id", "title", "why", "source"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9-]{1,80}$" },
+            "title": { "type": "string", "minLength": 1 },
+            "why": { "type": "string", "minLength": 1 },
+            "source": { "type": "string", "pattern": "^https://" }
+          }
         }
       },
       "unevaluatedProperties": false
@@ -702,6 +752,10 @@
             "string",
             "null"
           ]
+        },
+        "gradle": {
+          "type": "string",
+          "pattern": "^Gradle [0-9]"
         },
         "os": {
           "type": [

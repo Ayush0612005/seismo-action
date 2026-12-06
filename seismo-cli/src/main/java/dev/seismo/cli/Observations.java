@@ -23,7 +23,14 @@ import java.util.regex.Pattern;
 record Observations(Map<String, Object> manifest, Map<String, Exchange> exchanges, int unkeyedExchanges,
         Map<String, String> outcomes, TreeSet<String> endpoints, Map<String, String> dependencies,
         String bootVersion, boolean parallelConfigured, Map<String, String> failedContainers, String runHash,
-        Map<String, Ref> exchangeRefs, Map<String, Ref> outcomeRefs, Map<String, Boolean> dependencyDirect) {
+        Map<String, Ref> exchangeRefs, Map<String, Ref> outcomeRefs, Map<String, Boolean> dependencyDirect,
+        Map<String, String> controllers) {
+
+    /** The simple class name of the controller that handles {@code endpoint} (F3), or null when not recorded. */
+    String controller(String endpoint) {
+        return controllers.get(endpoint);
+    }
+
 
     /**
      * Whether the project declares {@code artifact} itself (true), gets it transitively (false), or null when the
@@ -52,7 +59,7 @@ record Observations(Map<String, Object> manifest, Map<String, Exchange> exchange
     /** A side whose data could not be read: nothing observed. */
     static Observations empty() {
         return new Observations(Map.of(), Map.of(), 0, Map.of(), new TreeSet<>(), Map.of(), null, false, Map.of(),
-                null, Map.of(), Map.of(), Map.of());
+                null, Map.of(), Map.of(), Map.of(), Map.of());
     }
 
     static final String OBSERVATION_V1 = "seismo.observation/v1";
@@ -111,6 +118,7 @@ record Observations(Map<String, Object> manifest, Map<String, Exchange> exchange
         Map<String, String> failed = new TreeMap<>();
         Map<String, String> deps = new TreeMap<>();
         Map<String, Boolean> depDirect = new TreeMap<>();
+        Map<String, String> controllers = new TreeMap<>();
         TreeSet<String> endpoints = new TreeSet<>();
         int unkeyed = 0;
         String boot = null;
@@ -178,6 +186,22 @@ record Observations(Map<String, Object> manifest, Map<String, Exchange> exchange
                             if (v.get("bootVersion") != null) {
                                 boot = v.get("bootVersion").toString();
                             }
+                            // F3: endpoint -> controller, the way capture names endpoints (method + " " + pattern)
+                            if (v.get("mappings") instanceof List<?> ms) {
+                                for (Object mo : ms) {
+                                    if (mo instanceof Map<?, ?> mm && mm.get("handler") instanceof String h
+                                            && mm.get("methods") instanceof List<?> methods
+                                            && mm.get("patterns") instanceof List<?> patterns) {
+                                        String type = h.contains("#") ? h.substring(0, h.indexOf('#')) : h;
+                                        String simple = type.substring(type.lastIndexOf('.') + 1);
+                                        for (Object m : methods) {
+                                            for (Object pt : patterns) {
+                                                controllers.putIfAbsent(m + " " + pt, simple);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         case "dep.resolved" -> {
                             if (key != null) { // valid v1 with a null key, but nothing to name it by
@@ -215,7 +239,7 @@ record Observations(Map<String, Object> manifest, Map<String, Exchange> exchange
             }
         }
         return new Observations(manifest, exchanges, unkeyed, outcomes, endpoints, deps, boot, parallel, failed,
-                runHash, exchangeRefs, outcomeRefs, depDirect);
+                runHash, exchangeRefs, outcomeRefs, depDirect, controllers);
     }
 
     /** The failed test class (or engine) that contains {@code testId}, or null. */

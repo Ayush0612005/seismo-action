@@ -192,7 +192,8 @@ public class SeismoCaptureFilter extends OncePerRequestFilter implements Ordered
         String value = exchangeValue(CAPTURE_FILTER, method, pattern, endpoint, errorDispatch ? "ERROR" : "REQUEST",
                 req.getRequestURI(), req.getQueryString(), (String) req.getAttribute(TRANSPORT_ATTRIBUTE), attribution,
                 res.getStatus(), failure == null ? null : failure.getClass().getName(), reqHeaders,
-                body(reqBody, req.getContentType()), resHeaders, body(resBody, res.getContentType()));
+                body(reqBody, req.getContentType()), params(req.getParameterMap()), resHeaders,
+                body(resBody, res.getContentType()));
         writer.write("http.exchange", testId, key, value);
     }
 
@@ -202,9 +203,9 @@ public class SeismoCaptureFilter extends OncePerRequestFilter implements Ordered
      */
     static String exchangeValue(String capture, String method, String pattern, String endpoint, String dispatch,
             String uri, String query, String transport, String attribution, int status, String exception,
-            Map<String, List<String>> reqHeaders, String reqBody, Map<String, List<String>> resHeaders,
-            String resBody) {
-        return Json.object()
+            Map<String, List<String>> reqHeaders, String reqBody, Map<String, List<String>> reqParams,
+            Map<String, List<String>> resHeaders, String resBody) {
+        Json j = Json.object()
                 .put("method", method)
                 .put("pathPattern", pattern)
                 .put("endpoint", endpoint)
@@ -218,8 +219,11 @@ public class SeismoCaptureFilter extends OncePerRequestFilter implements Ordered
                 .put("status", status)
                 .put("exception", exception)
                 .headers("requestHeaders", reqHeaders)
-                .raw("requestBody", reqBody)
-                .headers("responseHeaders", resHeaders)
+                .raw("requestBody", reqBody);
+        if (reqParams != null && !reqParams.isEmpty()) {
+            j.headers("requestParams", reqParams); // F2/B (6 Dec 2026): optional, for replaying the request
+        }
+        return j.headers("responseHeaders", resHeaders)
                 .raw("responseBody", resBody)
                 .end();
     }
@@ -249,6 +253,29 @@ public class SeismoCaptureFilter extends OncePerRequestFilter implements Ordered
             }
         }
         return b.end();
+    }
+
+    /** Names of request parameters whose values are never recorded (passwords, tokens, keys). */
+    static final java.util.regex.Pattern SECRET_PARAM = java.util.regex.Pattern.compile(
+            "(?i).*(pass|secret|token|apikey|api_key|credential|otp).*");
+
+    /**
+     * The request parameters (query and form) as the servlet API parsed them, with the values of secret-looking
+     * names redacted. MockMvc {@code .param(...)} values appear only here, not in the query or the body.
+     */
+    static Map<String, List<String>> params(Map<String, String[]> parameters) {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        if (parameters == null) {
+            return out;
+        }
+        for (Map.Entry<String, String[]> e : parameters.entrySet()) {
+            List<String> values = new ArrayList<>();
+            for (String v : e.getValue() == null ? new String[0] : e.getValue()) {
+                values.add(SECRET_PARAM.matcher(e.getKey()).matches() ? REDACTED : v);
+            }
+            out.put(e.getKey(), values);
+        }
+        return out;
     }
 
     static List<String> redact(String name, Collection<String> values) {

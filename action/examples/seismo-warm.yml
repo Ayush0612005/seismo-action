@@ -1,0 +1,30 @@
+# .github/workflows/seismo-warm.yml in your repository (optional, F5): on every push to the default branch, runs and
+# caches the baseline (A and A′) of the pushed commit. A pull request opened on that commit then restores it and runs
+# only its own head, which roughly halves (repeat: false) or thirds (repeat: true) the Seismo time per pull request.
+# GitHub shares caches saved on the default branch with every pull request into it; a cache saved by a pull request
+# stays with that pull request. Keep goal, maven-args, repeat and the JDK inputs the same as in seismo.yml, or the
+# keys differ and the cache is not used (Seismo checks the key again before using a baseline).
+name: seismo-warm
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seismo-warm
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Ayush0612005/seismo-action/action@v0
+        with:
+          mode: warm

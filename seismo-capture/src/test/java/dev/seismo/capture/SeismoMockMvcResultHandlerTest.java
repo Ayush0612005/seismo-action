@@ -116,6 +116,21 @@ class SeismoMockMvcResultHandlerTest {
     }
 
     @Test
+    void mockMvcParamsAreRecordedWithSecretValuesRedacted() throws Exception {
+        MockMvc mvc = handlerOnly();
+        mvc.perform(get("/api/orders/9").param("lastName", "Davis").param("password", "hunter2")
+                .param("apiKey", "k-123")).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/10")).andExpect(status().isOk());
+        List<String> lines = exchanges("mockMvcParamsAreRecordedWithSecretValuesRedacted");
+        assertEquals(2, lines.size(), lines.toString());
+        String first = lines.get(0);
+        assertTrue(first.contains("\"requestParams\":{\"lastName\":[\"Davis\"],\"password\":[\"<redacted>\"],"
+                + "\"apiKey\":[\"<redacted>\"]}"), first);
+        assertFalse(first.contains("hunter2") || first.contains("k-123"), "secret values never reach disk");
+        assertFalse(lines.get(1).contains("requestParams"), "absent when there are no parameters");
+    }
+
+    @Test
     void filterAndHandlerTogetherRecordEachExchangeOnce() throws Exception {
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new OrderController())
                 .addFilters(new SeismoCaptureFilter(1024))

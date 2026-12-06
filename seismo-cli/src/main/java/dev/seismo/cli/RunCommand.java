@@ -37,8 +37,17 @@ final class RunCommand {
     static final String NO_CAPTURE_LABEL = "N";
     private static final Pattern CONTAINER_IMAGE = Pattern.compile("Creating container for image: (\\S+)");
 
+    /**
+     * @param mavenArgs extra build arguments, for Maven or Gradle (F8)
+     * @param gradle    the Gradle command when the project has no wrapper ({@code gradlew} is used when it does)
+     */
     record Options(Path repo, String rev, String label, Path out, String mvn, String goal, List<String> mavenArgs,
-            String javaHome, boolean keepCheckout, boolean capture) {
+            String javaHome, boolean keepCheckout, boolean capture, String gradle) {
+
+        Options(Path repo, String rev, String label, Path out, String mvn, String goal, List<String> mavenArgs,
+                String javaHome, boolean keepCheckout, boolean capture) {
+            this(repo, rev, label, out, mvn, goal, mavenArgs, javaHome, keepCheckout, capture, "gradle");
+        }
     }
 
     static Options options(Args a) {
@@ -59,11 +68,11 @@ final class RunCommand {
 
     static Options options(Args a, Path repo, String rev, String label, Path out, String javaHome,
             boolean capture) {
-        String extra = a.get("maven-args", "").trim();
+        String extra = a.get("build-args", a.get("maven-args", "")).trim();
         return new Options(repo, rev, label, out, a.get("mvn", Proc.windows() ? "mvn.cmd" : "mvn"),
                 a.get("goal", "test"), extra.isEmpty() || extra.equals("true") ? List.of()
                         : Arrays.asList(extra.split("\\s+")),
-                javaHome, a.flag("keep-checkout"), capture);
+                javaHome, a.flag("keep-checkout"), capture, a.get("gradle", Proc.windows() ? "gradle.bat" : "gradle"));
     }
 
     /** @return 0 when the build ran, 2 when it failed (the side is inconclusive) */
@@ -81,8 +90,12 @@ final class RunCommand {
         Instant started = Instant.now();
         Preflight.repo(o.repo());
         String commit = Preflight.commit(o.repo(), o.rev(), "--rev");
-        Preflight.pom(o.repo(), commit);
-        Preflight.tools(o.mvn(), o.javaHome());
+        Build build = Preflight.build(o.repo(), commit);
+        if (build == Build.MAVEN) {
+            Preflight.tools(o.mvn(), o.javaHome());
+        } else if (o.javaHome() != null && !Files.isDirectory(Path.of(o.javaHome()))) {
+            throw new Args.UsageException("--java-home: no such folder: " + o.javaHome());
+        }
         FileUtil.deleteTree(work);
         Files.createDirectories(work.getParent());
         // A separate clone sharing the object store, not a worktree: build plugins that read git metadata
@@ -101,6 +114,44 @@ final class RunCommand {
         String mvnVersion;
         Duration testTime;
         try {
+          if (build == Build.GRADLE) {
+            String gradle = gradleCommand(work, o.gradle());
+            try {
+                mvnVersion = Proc.output(work, env, gradle, "--version", "--no-daemon");
+            } catch (IOException e) {
+                if (String.valueOf(e.getMessage()).startsWith("Cannot run program")) {
+                    throw new Args.UsageException("Gradle not found: the project has no gradlew and '" + gradle
+                            + "' could not be started (put Gradle on the PATH, or pass --gradle <path to gradle>)");
+                }
+                throw e;
+            }
+            Path init = o.out().resolve(".work").resolve("seismo-init-" + o.label() + ".gradle");
+            writeInitScript(init);
+            List<String> common = List.of("--no-daemon", "--no-configuration-cache", "--no-build-cache",
+                    "--console=plain", "-I", init.toString());
+            // 1. resolved dependencies (runtime and test classpaths of every project), before capture is added
+            Path deps = side.resolve("dependencies.txt");
+            Path direct = side.resolve("dependencies-direct.txt");
+            Files.deleteIfExists(deps);
+            Files.deleteIfExists(direct);
+            env.put("SEISMO_DEPS_FILE", deps.toString());
+            env.put("SEISMO_DEPS_DIRECT_FILE", direct.toString());
+            Proc.run(work, log, env, Proc.concat(Proc.concat(List.of(gradle), common),
+                    Proc.concat(List.of("-q", "seismoDependencies"), o.mavenArgs())));
+            env.remove("SEISMO_DEPS_FILE");
+            env.remove("SEISMO_DEPS_DIRECT_FILE");
+            if (o.capture()) {
+                // 2. the capture jar, through the init script (never the repository's build files)
+                env.put("SEISMO_CAPTURE_JAR", captureJar().toString());
+                env.put("SEISMO_CAPTURE_DIR", raw.toString());
+            }
+            // 3. the project's own tests (failures ignored by the init script, like maven.test.failure.ignore)
+            testCmd = Proc.concat(Proc.concat(List.of(gradle), common),
+                    Proc.concat(List.of(o.goal(), "--continue"), o.mavenArgs()));
+            Instant testStarted = Instant.now();
+            exit = Proc.run(work, log, env, testCmd);
+            testTime = Duration.between(testStarted, Instant.now());
+          } else {
             mvnVersion = Proc.output(work, env, o.mvn(), "-v");
             // 1. resolved dependencies, before anything is added
             Path deps = side.resolve("dependencies.txt");
@@ -123,6 +174,7 @@ final class RunCommand {
             Instant testStarted = Instant.now();
             exit = Proc.run(work, log, env, testCmd);
             testTime = Duration.between(testStarted, Instant.now());
+          }
         } finally {
             if (!o.keepCheckout()) {
                 FileUtil.deleteTree(work);
@@ -166,7 +218,7 @@ final class RunCommand {
         }
 
         Map<String, Object> man = manifest(o, commit, started, finished, testTime, testCmd, exit, mvnVersion, obs,
-                images);
+                images, build);
         Files.writeString(side.resolve("manifest.json"), Json.pretty(man), StandardCharsets.UTF_8);
         System.err.println("[seismo] " + o.label() + ": build " + man.get("build") + ", "
                 + obs.outcomes().size() + " tests, " + man.get("exchanges") + " exchanges, "
@@ -201,10 +253,18 @@ final class RunCommand {
     static Map<String, Object> manifest(Options o, String commit, Instant started, Instant finished,
             Duration testTime, List<String> testCmd, int exit, String mvnVersion, Observations obs,
             java.util.Collection<String> images) {
+        return manifest(o, commit, started, finished, testTime, testCmd, exit, mvnVersion, obs, images, Build.MAVEN);
+    }
+
+    /** {@code toolVersion}: the output of {@code mvn -v} or {@code gradle --version}. */
+    static Map<String, Object> manifest(Options o, String commit, Instant started, Instant finished,
+            Duration testTime, List<String> testCmd, int exit, String toolVersion, Observations obs,
+            java.util.Collection<String> images, Build build) {
+        String mvnVersion = toolVersion;
         Map<String, Object> man = new LinkedHashMap<>();
         man.put("protocol", "seismo.observation/v1");
         man.put("tool", "seismo " + Main.VERSION);
-        man.put("runner", "java-maven");
+        man.put("runner", build.runner);
         man.put("label", o.label());
         man.put("commit", commit);
         man.put("rev", o.rev());
@@ -219,11 +279,20 @@ final class RunCommand {
         if (!command.isEmpty()) {
             command.set(0, executableName(command.get(0)));
         }
+        for (int i = 1; i < command.size(); i++) { // F8: the init script's path is local
+            if (command.get(i - 1).equals("-I")) {
+                command.set(i, executableName(command.get(i)));
+            }
+        }
         man.put("command", command);
         man.put("exitStatus", new Json.Num(Integer.toString(exit)));
         man.put("build", exit == 0 ? "ok" : "failed");
-        man.put("maven", firstLine(mvnVersion, "Apache Maven"));
-        String java = firstLine(mvnVersion, "Java version");
+        man.put("maven", build == Build.MAVEN ? firstLine(mvnVersion, "Apache Maven") : null);
+        if (build == Build.GRADLE) { // F8: "Gradle 8.14.3"; the JVM line is "Launcher JVM: 21.0.9 (...)"
+            man.put("gradle", firstLine(mvnVersion, "Gradle "));
+        }
+        String java = build == Build.MAVEN ? firstLine(mvnVersion, "Java version")
+                : gradleJava(firstLine(mvnVersion, "Launcher JVM:"));
         // drop ", runtime: <install path>": no local paths in artifacts
         man.put("java", java == null ? null : java.replaceFirst(",\\s*runtime:.*$", ""));
         man.put("os", System.getProperty("os.name") + " " + System.getProperty("os.version"));
@@ -278,6 +347,63 @@ final class RunCommand {
         var t = TransformerFactory.newInstance().newTransformer();
         t.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
         t.transform(new DOMSource(doc), new StreamResult(pom.toFile()));
+    }
+
+    /** The project's Gradle wrapper when the commit has one (as its build expects), else {@code fallback}. */
+    static String gradleCommand(Path work, String fallback) throws IOException {
+        Path wrapper = work.resolve(Proc.windows() ? "gradlew.bat" : "gradlew");
+        if (Files.isRegularFile(wrapper)) {
+            if (!Proc.windows()) {
+                wrapper.toFile().setExecutable(true);
+            }
+            return wrapper.toString();
+        }
+        return fallback;
+    }
+
+    static void writeInitScript(Path to) throws IOException {
+        Files.createDirectories(to.getParent());
+        try (var in = RunCommand.class.getResourceAsStream("seismo-init.gradle")) {
+            if (in == null) {
+                throw new IllegalStateException("seismo-init.gradle missing from the jar");
+            }
+            Files.write(to, in.readAllBytes());
+        }
+    }
+
+    private static final java.util.regex.Pattern GRADLE_JVM = java.util.regex.Pattern.compile(
+            "Launcher JVM:\\s+(\\S+)\\s+\\((.*?)(?:\\s+\\S*\\d\\S*)?\\)\\s*");
+
+    /**
+     * Gradle's "Launcher JVM:  17.0.21.1 (Eclipse Adoptium 17.0.21.1+2)" in Maven's form, "Java version: 17.0.21.1,
+     * vendor: Eclipse Adoptium", so both builds read the same in reports (F8 corpus run, 6 Dec 2026). Any other
+     * text is kept with its spaces collapsed.
+     */
+    static String gradleJava(String line) {
+        if (line == null) {
+            return null;
+        }
+        java.util.regex.Matcher m = GRADLE_JVM.matcher(line);
+        return m.matches() ? "Java version: " + m.group(1) + ", vendor: " + m.group(2).strip()
+                : line.strip().replaceAll("\\s+", " ");
+    }
+
+    /**
+     * The capture jar for a Gradle build: {@code SEISMO_CAPTURE_JAR}, else the one installed in the local Maven
+     * repository (where the Action and the Maven path put it).
+     */
+    static Path captureJar() {
+        String env = System.getenv("SEISMO_CAPTURE_JAR");
+        Path jar = env != null && !env.isBlank() ? Path.of(env)
+                : Path.of(System.getProperty("user.home"), ".m2", "repository", "dev", "seismo", "seismo-capture",
+                        Main.VERSION, "seismo-capture-" + Main.VERSION + ".jar");
+        if (!Files.isRegularFile(jar)) {
+            throw new Args.UsageException("the capture jar is not at " + jar + ". Install it once with: mvn "
+                    + "install:install-file -Dfile=seismo-capture-" + Main.VERSION + ".jar -DgroupId=dev.seismo "
+                    + "-DartifactId=seismo-capture -Dversion=" + Main.VERSION + " -Dpackaging=jar, or set "
+                    + "SEISMO_CAPTURE_JAR");
+        }
+        return jar.toAbsolutePath();
     }
 
     /** {@code dependency:list} output → [group:artifact:type[:classifier], version, scope]. */
