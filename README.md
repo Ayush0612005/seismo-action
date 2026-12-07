@@ -9,7 +9,7 @@ status codes, missing headers, tests that started failing. It does this on every
 with no change to your code.
 
 It is for Spring MVC apps built with Maven or Gradle, and it is most useful on dependency upgrades and refactors.
-**New in 0.3.0 (early): FastAPI apps tested with pytest** (see [Python](#python-fastapi-early)).
+**FastAPI support arrived in 0.3.0 (early); pytest lock-in assertions are in 0.3.2.** See [Python](#python-fastapi-early).
 
 
 - **A quiet check.** One "Seismo verdict" check per pull request; a comment only when a response changed. An
@@ -21,11 +21,12 @@ It is for Spring MVC apps built with Maven or Gradle, and it is most useful on d
   into the test that made the call, or the `.seismo.yml` rule that accepts the change. `seismo tests --snapshot`
   writes plain JUnit snapshot tests of everything the baseline returned, to keep in your repository.
 
-> **Quick setup:** https: adds both workflow
+> **Quick setup:** [ayush0612005.github.io/seismo-action/setup](https://ayush0612005.github.io/seismo-action/setup/) adds both workflow
 > files to your repository from one page (two commits, about a minute).
 
-> **Status (5 Dec 2026): early testing.** It works end to end on real apps (below), but it has not been used by
-> anyone outside the project yet. Exactly what is tested: [docs/support-matrix.md](docs/support-matrix.md).
+> **Status (7 Dec 2026): early testing; current public release is 0.3.2.** The Action has been exercised on real
+> repositories, but no outside tester or customer has adopted it yet. Exactly what is tested:
+> [docs/support-matrix.md](docs/support-matrix.md).
 
 ## What it caught
 
@@ -34,7 +35,7 @@ All three are from ordinary pull requests on real apps, run by the GitHub Action
 
 | Pull request | The project's own CI | Seismo |
 |---|---|---|
-| Spring Boot 4.1.1 → 4.2.0 on clubhub-api (204 tests) and repomind (132 tests) | passed | Error responses on 37 and 14 endpoints no longer contain `instance` (`ProblemDetail`; Spring Framework https:). No test asserted on the field |
+| Spring Boot 4.1.1 → 4.2.0 on clubhub-api (204 tests) and repomind (132 tests) | passed | Error responses on 37 and 14 endpoints no longer contain `instance` (`ProblemDetail`; Spring Framework [#35969](https://github.com/spring-projects/spring-framework/issues/35969)). No test asserted on the field |
 | Spring AI 2.0.1 → 2.0.3 on repomind | passed, then failed on a rerun | A test that passes on the base fails on the head, on both of Seismo's runs: the new MCP client reports a rejected API key differently |
 | A JSON field renamed (`defaultBranch` → `branch`) in repomind | passed | `defaultBranch` removed and `branch` added on 2 endpoints. No test checked the field |
 

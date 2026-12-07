@@ -4,17 +4,19 @@ Seismo runs your project's own tests on a pull request's base and head and repor
 This guide installs the GitHub Action (step 2c). Every claim below points to a row of
 [support-matrix.md](support-matrix.md); anything not listed there is not supported.
 
-> The Action is published at https: and used as
+> The Action is published at [Ayush0612005/seismo-action](https://github.com/Ayush0612005/seismo-action) and used as
 > `Ayush0612005/seismo-action/action@v0` (releases are tagged `v0.x.y`; `v0` follows the latest 0.x release).
 
 ## 1. Check that your project fits (2 minutes)
 
 - Maven build with a `pom.xml`, or Gradle build with `build.gradle(.kts)` or `settings.gradle(.kts)`, at the
   repository root. With Gradle the project's `gradlew` is used. Java and Kotlin tests both work.
-- Or (0.3.0, early) a Python project with `pyproject.toml`, `requirements.txt`, `setup.py` or `setup.cfg` at the
+- Or a Python project (support introduced in 0.3.0; early) with `pyproject.toml`, `requirements.txt`, `setup.py` or
+  `setup.cfg` at the
   root, a FastAPI (Starlette) app and pytest tests that call it through `TestClient` or HTTPX's `ASGITransport`. The
   Action sets up Python from the `python-version` input, else the merge base's `.python-version`, else 3.12. The
   Spring-specific points below do not apply; tests that call a running server over the network are not observed.
+  The pytest lock-in assertions are available in 0.3.2; Python snapshot and uncovered-test exports are not available.
 - Spring MVC (servlet) app on Spring Boot 3.5 or 4.x. WebFlux is not supported.
 - Tests that reach the app over HTTP:
   - `@WebMvcTest`, `@AutoConfigureMockMvc`, or `@SpringBootTest(webEnvironment = RANDOM_PORT)` with a real client:
@@ -40,7 +42,7 @@ its files under `seismo-doctor/`. It runs your project's tests, so run it only o
 
 ## 2. Add the two workflow files (3 minutes)
 
-Quickest: the https: opens GitHub with each file already
+Quickest: the [setup page](https://ayush0612005.github.io/seismo-action/setup/) opens GitHub with each file already
 filled in; you commit them. Or by hand:
 
 Copy them unchanged from the Seismo repository:
