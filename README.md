@@ -24,8 +24,8 @@ It is for Spring MVC apps built with Maven or Gradle, and it is most useful on d
 > **Quick setup:** [ayush0612005.github.io/seismo-action/setup](https://ayush0612005.github.io/seismo-action/setup/) adds both workflow
 > files to your repository from one page (two commits, about a minute).
 
-> **Status (7 Dec 2026): early testing; current public release is 0.3.2.** The Action has been exercised on real
-> repositories, but no outside tester or customer has adopted it yet. Exactly what is tested:
+> **Status (11 Dec 2026): complete as a personal project; no longer in active development.** The last release is 0.3.2.
+> It has been run on real repositories, but has no outside users. What is tested, and what is not:
 > [docs/support-matrix.md](docs/support-matrix.md).
 
 ## What it caught

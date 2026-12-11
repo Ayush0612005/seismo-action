@@ -1,6 +1,6 @@
-# .github/workflows/dependabot-automerge.yml (optional, docs/install.md section 5): turns on GitHub auto-merge for
-# Dependabot's Maven minor and patch upgrades. GitHub merges only after every required check passes, including
-# "Seismo verdict"; this workflow never merges by itself and never runs pull request code.
+# .github/workflows/dependabot-automerge.yml (optional, docs/install.md section 5): merges Dependabot's Maven minor and
+# patch upgrades, only after the "Seismo verdict" check on that exact commit has concluded "success". It waits for the
+# check and gives up, without merging, on any other conclusion or after 150 minutes. It never runs pull request code.
 name: dependabot-automerge
 
 on:
@@ -9,12 +9,17 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  checks: read
+
+concurrency:
+  group: dependabot-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   automerge:
     if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 160
     steps:
       - id: meta
         uses: dependabot/fetch-metadata@v2
@@ -22,4 +27,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash "$PR_URL"
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          deadline=$(( SECONDS + 150 * 60 ))
+          while (( SECONDS < deadline )); do
+            conclusion=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?check_name=Seismo%20verdict&filter=latest" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | max_by(.id) | .conclusion // empty' || true)
+            if [[ "$conclusion" == "success" ]]; then
+              gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+              exit 0
+            elif [[ -n "$conclusion" ]]; then
+              echo "Seismo verdict: $conclusion; not merging."
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "No Seismo verdict within 150 minutes; not merging."

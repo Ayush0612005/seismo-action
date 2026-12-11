@@ -347,8 +347,8 @@ final class CommentCommand {
                     + "(for example, the application context did not start).";
             case "body removed" -> "*body removed*: a field the base returned is gone; clients that read it now get "
                     + "nothing.";
-            case "body added" -> "*body added*: a new field; usually safe, but strict clients may reject unknown "
-                    + "fields.";
+            case "body added" -> "*body added*: a new field; often compatible, but strict clients that reject "
+                    + "unknown fields can fail.";
             case "body type" -> "*body type*: the JSON type changed (for example number to string); clients that "
                     + "parse the old type can fail.";
             case "body replaced" -> "*body replaced*: an object came back with none of its earlier fields.";

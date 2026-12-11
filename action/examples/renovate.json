@@ -3,7 +3,7 @@
   "extends": ["config:recommended"],
   "packageRules": [
     {
-      "description": "Seismo (docs/install.md, section 5): automerge Maven minor and patch upgrades only when the required 'Seismo verdict' check passes. Major upgrades wait for a person.",
+      "description": "Seismo (docs/install.md, section 5): automerge Maven minor and patch upgrades only when 'Seismo verdict' is a REQUIRED check; without that, do not use automerge. Major upgrades wait for a person.",
       "matchManagers": ["maven"],
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,

@@ -48,7 +48,7 @@ final class ExplainCommand {
                     "Clients that read it get nothing (or fail on a required field).",
                     "Check the DTO and the serializer settings (for example a null-inclusion default).");
             case "body added" -> new Rule("The head returns a field the base did not.",
-                    "Usually safe; strict clients that reject unknown fields can fail.",
+                    "Often compatible; strict clients that reject unknown fields can fail.",
                     "Intended if the pull request adds it; otherwise check the DTO and serializer settings.");
             case "body type" -> new Rule("The JSON type of a field changed (for example number to string).",
                     "Clients that parse the old type fail.",

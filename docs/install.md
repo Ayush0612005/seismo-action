@@ -128,6 +128,9 @@ Seismo never accepts a label for you (D25).
 
 ## 5. Optional: automerge dependency upgrades that changed nothing (5 minutes)
 
+> **Step 2 is mandatory.** Without "Seismo verdict" as a *required* check, GitHub or Renovate can merge an upgrade
+> before Seismo has finished. Do not turn on automerge without it.
+
 Renovate or Dependabot can merge an upgrade by themselves when the "Seismo verdict" check passes, that is, when the
 tests' HTTP responses did not change and enough endpoints were called. Seismo never merges; your branch
 protection decides (`SECURITY.md`).
@@ -149,8 +152,8 @@ protection decides (`SECURITY.md`).
    - Renovate: `renovate.json` like [`action/examples/renovate.json`](../action/examples/renovate.json) (Maven
      minor and patch upgrades, `automerge` with `platformAutomerge`). Majors wait for a person.
    - Dependabot: add [`action/examples/dependabot-automerge.yml`](../action/examples/dependabot-automerge.yml). It
-     turns on GitHub auto-merge for Maven minor and patch upgrades; GitHub merges only when every required check
-     passes.
+     waits for "Seismo verdict" on the pull request's current commit and turns on auto-merge only if that passed;
+     after any other result, or 150 minutes without one, it does not merge.
 
 With `gate: auto` (the default), the check is gated on pull requests by `dependabot[bot]` and `renovate[bot]`: only
 "nothing counted and the coverage gate reached" passes. A finding of any label, an inconclusive comparison, a

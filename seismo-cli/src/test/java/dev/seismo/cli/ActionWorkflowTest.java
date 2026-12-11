@@ -47,6 +47,23 @@ class ActionWorkflowTest {
         return out;
     }
 
+    /** The example never asks GitHub to merge before "Seismo verdict" succeeded on the pull request's head commit. */
+    @Test
+    void dependabotAutomergeWaitsForASuccessfulVerdictOnTheHeadCommit() throws Exception {
+        Path file = ACTION.resolve("examples/dependabot-automerge.yml");
+        assertEquals(Map.of("contents", "write", "pull-requests", "write", "checks", "read"),
+                yaml(file).get("permissions"));
+        assertFalse(steps(yaml(file)).stream().anyMatch(s -> uses(s, "actions/checkout@")), "no pull request code");
+        String run = steps(yaml(file)).stream().map(s -> (String) s.get("run")).filter(s -> s != null)
+                .reduce("", String::concat);
+        int verdict = run.indexOf("commits/$HEAD_SHA/check-runs?check_name=Seismo%20verdict");
+        int success = run.indexOf("if [[ \"$conclusion\" == \"success\" ]]");
+        int merge = run.indexOf("gh pr merge");
+        assertTrue(verdict >= 0 && success > verdict && merge > success, run);
+        assertEquals(merge, run.lastIndexOf("gh pr merge"), "one merge command, behind the verdict");
+        assertTrue(run.contains("--match-head-commit \"$HEAD_SHA\""), run);
+    }
+
     static boolean uses(Map<String, Object> step, String prefix) {
         return step.get("uses") instanceof String u && u.startsWith(prefix);
     }

@@ -1,6 +1,6 @@
 # Seismo — support matrix
 
-Updated 7 Dec 2026. The current public release is **0.3.2** (`v0.3.2`). This matrix records what has actually been
+Updated 11 Dec 2026. Seismo is complete as a personal project and no longer in active development. The last public release is **0.3.2** (`v0.3.2`). This matrix records what has actually been
 run, what Seismo leaves uncovered, and what has not been tested. Do not infer support beyond the evidence below.
 
 **Tested** means run on a real application or repository with recorded results. **Sample only** means tested on a
